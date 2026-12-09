@@ -140,10 +140,6 @@ public class HomeController {
        RELATÓRIOS
     ===================================== */
 
-    @GetMapping("/relatorios")
-    public String relatorios() {
-        return "relatorios";
-    }
 
 
     /* =====================================
