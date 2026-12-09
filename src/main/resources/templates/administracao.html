@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>Administração - OPCENTER TEUTO</title>
+    <title>Importar base do Opcenter - OPCENTER TEUTO</title>
     <link rel="stylesheet" href="/css/dashboard.css">
 </head>
 
@@ -25,11 +25,11 @@
         <nav class="menu">
             <a href="/">Home</a>
             <a th:if="false" href="/logbook">Logbook</a>
-            <a href="/producao">Produção</a>
+            <a href="/producao">Acompanhamento de lotes</a>
             <a th:if="false" href="/equipamento">Equipamentos</a>
             <a th:if="false" href="/historico">Histórico</a>
-            <a href="/relatorios">Relatórios</a>
-            <a href="/administracao" class="active">Administração</a>
+            <a href="/relatorios">Indicadores</a>
+            <a href="/administracao" class="active">Importação Opcenter</a>
         </nav>
 
     </aside>
@@ -39,7 +39,7 @@
     <main class="main-content">
 
         <div class="page-header">
-            <h1>Administração</h1>
+            <h1>Importar base do Opcenter</h1>
             <p>Gerenciamento da base de dados utilizada pelo sistema.</p>
         </div>
 
@@ -66,7 +66,7 @@
             <p class="admin-description">
                 Importe a planilha contendo as OPs atualmente disponíveis.
                 Os dados serão utilizados para auxiliar o preenchimento
-                das informações na tela de Produção.
+                das informações na tela de Acompanhamento de lotes.
             </p>
 
 
@@ -117,7 +117,7 @@
                         type="submit"
                         class="btn-primary">
 
-                    Importar base
+                    Importar planilha
 
                 </button>
 
@@ -144,7 +144,7 @@
                 <div class="admin-info-card">
                     <h3>2. Consulta</h3>
                     <p>
-                        Ao informar uma OP na tela de Produção,
+                        Ao informar uma OP na tela de Acompanhamento de lotes,
                         o sistema procura automaticamente os dados
                         existentes na base.
                     </p>
