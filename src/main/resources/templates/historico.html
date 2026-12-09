@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>Histórico - Controle de Lotes Opcenter</title>
+    <title>Lotes atualizados - Controle de Lotes Opcenter</title>
 
     <link rel="stylesheet" href="/css/dashboard.css">
 
@@ -264,9 +264,9 @@
         <nav class="menu">
             <a href="/">Home</a>
             <a th:if="false" href="/logbook">Logbook</a>
-            <a href="/producao">Acompanhamento de lotes</a>
+            <a href="/producao">Atualização lotes</a>
             <a th:if="false" href="/equipamentos">Equipamentos</a>
-            <a th:if="false" href="/historico">Histórico</a>
+            <a href="/historico" class="active" aria-current="page">Lotes atualizados</a>
             <a href="/relatorios">Indicadores</a>
             <a href="/administracao">Importação Opcenter</a>
         </nav>
@@ -280,10 +280,10 @@
 
     <main class="content">
 
-        <h1>Histórico de Produção</h1>
+        <h1>Lotes atualizados</h1>
 
         <p>
-            Consulte e filtre os registros de produção salvos no sistema.
+            Filtre as atualizações pelo status do processo e justifique os registros abandonados.
         </p>
 
 
@@ -419,7 +419,7 @@
 
                         <select
                                 class="filter-select"
-                                data-column="5">
+                                data-column="5" aria-label="Filtrar por status do processo">
 
                             <option value="">Todos</option>
 

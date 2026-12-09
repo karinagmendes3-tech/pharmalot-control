@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>Acompanhamento de lotes - Controle de Lotes Opcenter</title>
+    <title>Atualização lotes - Controle de Lotes Opcenter</title>
 
     <link rel="stylesheet" href="/css/dashboard.css">
     <link rel="stylesheet" href="/css/producao.css">
@@ -23,9 +23,9 @@
         <nav class="menu">
             <a href="/">Home</a>
             <a th:if="false" href="/logbook">Logbook</a>
-            <a href="/producao">Acompanhamento de lotes</a>
+            <a href="/producao">Atualização lotes</a>
             <a th:if="false" href="/equipamentos">Equipamentos</a>
-            <a th:if="false" href="/historico">Histórico</a>
+            <a href="/historico">Lotes atualizados</a>
             <a href="/relatorios">Indicadores</a>
             <a href="/administracao">Importação Opcenter</a>
         </nav>
@@ -36,7 +36,7 @@
     <main class="content">
 
         <div class="page-header">
-            <h1>Acompanhamento de lotes</h1>
+            <h1>Atualização lotes</h1>
             <p>
                 Registro e acompanhamento das Ordens de Produção.
             </p>
@@ -47,6 +47,7 @@
 
         <div th:if="${sucesso}" class="alert-success">
             <span th:text="${sucesso}"></span>
+            <a href="/historico">Ver lotes atualizados</a>
         </div>
 
 
