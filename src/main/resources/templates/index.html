@@ -19,10 +19,10 @@
 
         <nav class="menu">
             <a href="/">Home</a>
-            <a href="/logbook">Logbook</a>
+            <a th:if="false" href="/logbook">Logbook</a>
             <a href="/producao">Produção</a>
-            <a href="/equipamentos">Equipamentos</a>
-            <a href="/historico">Histórico</a>
+            <a th:if="false" href="/equipamentos">Equipamentos</a>
+            <a th:if="false" href="/historico">Histórico</a>
             <a href="/relatorios">Relatórios</a>
             <a href="/administracao">Administração</a>
         </nav>
@@ -36,7 +36,7 @@
         </header>
 
         <section class="cards">
-            <a href="/logbook" class="card">
+            <a th:if="false" href="/logbook" class="card">
                 <h3>Logbook</h3>
                 <p>Gerencie registros operacionais por equipamento.</p>
             </a>
