@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <title>CONTROLE DE LOTES OPCENTER</title>
@@ -24,7 +24,9 @@
             <h3>Bem-vindo de volta!</h3>
             <p class="subtitle">Acesse sua conta para continuar.</p>
 
-            <form method="post" action="/login">
+            <p th:if="${param.error}" role="alert">Usuário ou senha inválidos.</p>
+            <p th:if="${param.logout}">Você saiu do sistema.</p>
+            <form method="post" th:action="@{/login}">
                 <input type="text" name="username" placeholder="Usuário" required>
                 <input type="password" name="password" placeholder="Senha" required>
                 <button type="submit">Entrar</button>

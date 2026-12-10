@@ -1,0 +1,77 @@
+package com.pharmalot.pharmalotcontrol.service;
+
+import com.pharmalot.pharmalotcontrol.model.Usuario;
+import com.pharmalot.pharmalotcontrol.repository.UsuarioRepository;
+import jakarta.persistence.EntityManager;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+
+@Service
+public class UsuarioService implements UserDetailsService {
+    private final UsuarioRepository usuarios;
+    private final PasswordEncoder encoder;
+    private final EntityManager entidades;
+    private final AuditoriaService auditoria;
+
+    public UsuarioService(UsuarioRepository usuarios, PasswordEncoder encoder,
+                          EntityManager entidades, AuditoriaService auditoria) {
+        this.usuarios = usuarios;
+        this.encoder = encoder;
+        this.entidades = entidades;
+        this.auditoria = auditoria;
+    }
+
+    @Override
+    public UserDetails loadUserByUsername(String login) {
+        Usuario usuario = usuarios.findById(normalizar(login))
+                .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado."));
+        return User.withUsername(usuario.getLogin())
+                .password(usuario.getSenhaHash())
+                .roles(usuario.isAdministrador() ? "ADMIN" : "USUARIO")
+                .build();
+    }
+
+    @Transactional
+    public void criar(String login, String nome, String senha, String administrador) {
+        String identificador = normalizar(login);
+        String nomeLimpo = nome.strip();
+        if (!identificador.matches("[a-z0-9][a-z0-9._-]{2,63}")) {
+            throw new IllegalArgumentException("Use de 3 a 64 caracteres no usuário: letras, números, ponto, hífen ou sublinhado.");
+        }
+        if (nomeLimpo.isBlank() || nomeLimpo.length() > 120) {
+            throw new IllegalArgumentException("Informe um nome de até 120 caracteres.");
+        }
+        if ("admin".equals(identificador) || usuarios.existsById(identificador)) {
+            throw new IllegalArgumentException("Já existe uma conta com esse usuário.");
+        }
+        validarSenha(senha);
+        // INSERT explícito preserva a conta existente se dois cadastros ocorrerem ao mesmo tempo.
+        entidades.persist(new Usuario(identificador, nomeLimpo, encoder.encode(senha), false));
+        auditoria.registrar(administrador, "Usuário criado", identificador);
+    }
+
+    @Transactional
+    public void configurarAdministrador(String senha) {
+        if (!usuarios.existsById("admin") && !senha.isBlank()) {
+            validarSenha(senha);
+            entidades.persist(new Usuario("admin", "Administrador", encoder.encode(senha), true));
+        }
+    }
+
+    private static void validarSenha(String senha) {
+        if (senha.isBlank() || senha.length() < 12 || senha.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalArgumentException("A senha deve ter pelo menos 12 caracteres e no máximo 72 bytes em UTF-8.");
+        }
+    }
+
+    public static String normalizar(String login) {
+        return login.strip().toLowerCase(Locale.ROOT);
+    }
+}

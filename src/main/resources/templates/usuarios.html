@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Usuários - Opcenter</title>
+    <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body>
+<div class="dashboard usuarios">
+    <aside class="sidebar">
+        <div class="logo-area">
+            <img src="/images/logo.png" alt="">
+            <h2>Opcenter</h2>
+        </div>
+        <nav class="menu" aria-label="Menu principal">
+            <a href="/">Home</a>
+            <a href="/producao">Atualização lotes</a>
+            <a href="/historico">Lotes atualizados</a>
+            <a href="/relatorios">Indicadores</a>
+            <a href="/administracao">Importação Opcenter</a>
+            <a href="/usuarios" class="active" aria-current="page">Usuários</a>
+            <form method="post" th:action="@{/logout}">
+                <button type="submit" class="menu-sair">Sair</button>
+            </form>
+        </nav>
+    </aside>
+    <main class="main-content">
+        <header>
+            <h1>Usuários</h1>
+            <p>Crie contas individuais e consulte as atividades registradas.</p>
+        </header>
+        <p class="alert-success" th:if="${sucesso}" th:text="${sucesso}" role="status"></p>
+        <p class="alert-warning" th:if="${erro}" th:text="${erro}" role="alert"></p>
+        <section class="production-card">
+            <h2>Criar usuário</h2>
+            <form method="post" th:action="@{/usuarios}" class="form-grid">
+                <div class="field">
+                    <label for="nome">Nome</label>
+                    <input name="nome" id="nome" required maxlength="120" autocomplete="off">
+                </div>
+                <div class="field">
+                    <label for="loginNovo">Usuário</label>
+                    <input name="login" id="loginNovo" required minlength="3" maxlength="64"
+                           pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]{2,63}" autocomplete="off">
+                </div>
+                <div class="field">
+                    <label for="senhaNova">Senha inicial</label>
+                    <input type="password" name="senha" id="senhaNova" required minlength="12"
+                           maxlength="72" autocomplete="new-password" aria-describedby="requisitoSenha">
+                    <small id="requisitoSenha">Use pelo menos 12 caracteres.</small>
+                </div>
+                <div><button type="submit" class="btn-primary">Criar usuário</button></div>
+            </form>
+        </section>
+        <section class="production-card painel-tabela">
+            <h2>Contas cadastradas</h2>
+            <table>
+                <thead><tr><th>Usuário</th><th>Nome</th><th>Perfil</th></tr></thead>
+                <tbody>
+                <tr th:each="conta : ${contas}">
+                    <td th:text="${conta.login}"></td>
+                    <td th:text="${conta.nome}"></td>
+                    <td th:text="${conta.administrador ? 'Administrador' : 'Usuário'}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </section>
+        <section class="production-card painel-tabela">
+            <h2>Registro de atividades</h2>
+            <form method="get" th:action="@{/usuarios}" class="search-form">
+                <div class="field">
+                    <label for="usuarioFiltro">Filtrar por usuário</label>
+                    <input id="usuarioFiltro" name="usuario" th:value="${filtro}" maxlength="64">
+                </div>
+                <button type="submit" class="btn-primary">Filtrar</button>
+            </form>
+            <p th:unless="${eventos.hasContent()}">Nenhuma atividade neste recorte.</p>
+            <table th:if="${eventos.hasContent()}">
+                <thead><tr><th>Data e hora (Brasília)</th><th>Usuário</th><th>Ação</th><th>Referência</th></tr></thead>
+                <tbody>
+                <tr th:each="evento : ${eventos.content}">
+                    <td th:text="${#temporals.format(evento.instante.atZone(zonaAuditoria), 'dd/MM/yyyy HH:mm:ss')}"></td>
+                    <td th:text="${evento.usuario}"></td>
+                    <td th:text="${evento.acao}"></td>
+                    <td th:text="${evento.referencia}"></td>
+                </tr>
+                </tbody>
+            </table>
+            <div class="paginacao" aria-label="Páginas do registro">
+                <a th:if="${eventos.hasPrevious()}" th:href="@{/usuarios(usuario=${filtro},pagina=${eventos.number - 1})}">Anterior</a>
+                <a th:if="${eventos.hasNext()}" th:href="@{/usuarios(usuario=${filtro},pagina=${eventos.number + 1})}">Próxima</a>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

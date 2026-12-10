@@ -28,6 +28,10 @@
             <a href="/historico">Lotes atualizados</a>
             <a href="/relatorios">Indicadores</a>
             <a href="/administracao">Importação Opcenter</a>
+            <a th:if="${administrador}" href="/usuarios">Usuários</a>
+            <form method="post" th:action="@{/logout}">
+                <button type="submit" class="menu-sair">Sair</button>
+            </form>
         </nav>
 
     </aside>
@@ -148,7 +152,7 @@
             <!-- ===================================== -->
 
             <form
-                    action="/producao/salvar"
+                    th:action="@{/producao/salvar}"
                     method="post"
                     class="production-form"
             >
@@ -351,22 +355,6 @@
                                 type="number"
                                 min="0"
                                 value="0"
-                        >
-
-                    </div>
-
-
-                    <div class="field">
-
-                        <label for="operador">
-                            Operador
-                        </label>
-
-                        <input
-                                id="operador"
-                                name="operador"
-                                type="text"
-                                placeholder="Nome do operador"
                         >
 
                     </div>

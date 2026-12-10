@@ -46,14 +46,16 @@ public class ImportacaoOpcenterService {
 
     private final OpBaseRepository opBase;
     private final OpcenterEtapaRepository etapas;
+    private final AuditoriaService auditoria;
 
-    public ImportacaoOpcenterService(OpBaseRepository opBase, OpcenterEtapaRepository etapas) {
+    public ImportacaoOpcenterService(OpBaseRepository opBase, OpcenterEtapaRepository etapas, AuditoriaService auditoria) {
         this.opBase = opBase;
         this.etapas = etapas;
+        this.auditoria = auditoria;
     }
 
     @Transactional(rollbackFor = IOException.class, isolation = Isolation.SERIALIZABLE)
-    public Resultado importar(MultipartFile periodo, MultipartFile porEtapa) throws IOException {
+    public Resultado importar(MultipartFile periodo, MultipartFile porEtapa, String usuario) throws IOException {
         var ordens = new TreeMap<String, LinhaPeriodo>();
         var processos = new LinkedHashMap<ChaveEtapa, OpcenterEtapa>();
 
@@ -111,6 +113,8 @@ public class ImportacaoOpcenterService {
         // O arquivo por Etapa é uma fotografia. Etapas ausentes na nova exportação deixam a fila.
         etapas.deleteAllInBatch();
         etapas.saveAll(processos.values());
+        auditoria.registrar(usuario, "Planilhas importadas",
+                "%d OPs · %d registros de processo".formatted(ordens.size(), processos.size()));
         return new Resultado(ordens.size(), processos.size());
     }
 

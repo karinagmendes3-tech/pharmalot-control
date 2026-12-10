@@ -9,6 +9,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
+import java.security.Principal;
 
 @Controller
 public class AdministracaoController {
@@ -26,9 +27,9 @@ public class AdministracaoController {
 
     @PostMapping("/administracao/importar")
     public String importarBase(@RequestParam("periodo") MultipartFile periodo, @RequestParam("etapa") MultipartFile etapa,
-                               RedirectAttributes mensagens) {
+                               Principal principal, RedirectAttributes mensagens) {
         try {
-            var resultado = importacao.importar(periodo, etapa);
+            var resultado = importacao.importar(periodo, etapa, principal.getName());
             mensagens.addFlashAttribute("sucesso", "%d OPs por Período e %d registros distintos por Etapa importados."
                     .formatted(resultado.ops(), resultado.etapas()));
         } catch (IOException | IllegalArgumentException e) {

@@ -424,3 +424,42 @@ th {
         grid-template-columns: 1fr;
     }
 }
+.menu .menu-sair {
+    background: transparent;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    font-weight: bold;
+    padding: 10px 12px;
+    text-align: left;
+    width: 100%;
+}
+
+.menu .menu-sair:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+.usuarios .painel-tabela {
+    overflow-x: auto;
+}
+
+.usuarios table {
+    border-collapse: collapse;
+    text-align: left;
+    width: 100%;
+}
+
+.usuarios th,
+.usuarios td {
+    border-bottom: 1px solid #dce5ef;
+    padding: 10px;
+    overflow-wrap: anywhere;
+}
+
+.usuarios .paginacao {
+    display: flex;
+    gap: 16px;
+    margin: 12px 0;
+}

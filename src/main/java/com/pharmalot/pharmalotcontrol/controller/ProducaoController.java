@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import java.security.Principal;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -132,12 +133,9 @@ public class ProducaoController {
             Integer quantidadeDesvios,
 
             @RequestParam(required = false)
-            String operador,
-
-            @RequestParam(required = false)
             String observacao,
 
-            Model model) {
+            Principal principal, Model model) {
 
 
         /* =====================================
@@ -208,31 +206,8 @@ public class ProducaoController {
            SALVA OU ATUALIZA A OP
         ===================================== */
 
-        OrdemProducao ordemSalva =
-                producaoService.salvarOrdem(
-                        ordem
-                );
-
-
-        /* =====================================
-           CRIA REGISTRO NO HISTÓRICO
-        ===================================== */
-
-        producaoService.registrarEtapa(
-
-                ordemSalva,
-
-                etapa,
-
-                statusProcesso,
-
-                quantidadeDesvios,
-
-                operador,
-
-                observacao
-        );
-
+        OrdemProducao ordemSalva = producaoService.salvarAtualizacao(
+                ordem, etapa, statusProcesso, quantidadeDesvios, principal.getName(), observacao);
 
         /* =====================================
            RETORNA PARA A TELA

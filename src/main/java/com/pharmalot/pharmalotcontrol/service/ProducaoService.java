@@ -6,6 +6,7 @@ import com.pharmalot.pharmalotcontrol.model.OrdemProducao;
 import com.pharmalot.pharmalotcontrol.repository.HistoricoProducaoRepository;
 import com.pharmalot.pharmalotcontrol.repository.OrdemProducaoRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -17,15 +18,17 @@ public class ProducaoService {
     private final OrdemProducaoRepository ordemRepository;
     private final HistoricoProducaoRepository historicoRepository;
     private final OpBaseService opBaseService;
+    private final AuditoriaService auditoria;
 
     public ProducaoService(
             OrdemProducaoRepository ordemRepository,
             HistoricoProducaoRepository historicoRepository,
-            OpBaseService opBaseService) {
+            OpBaseService opBaseService, AuditoriaService auditoria) {
 
         this.ordemRepository = ordemRepository;
         this.historicoRepository = historicoRepository;
         this.opBaseService = opBaseService;
+        this.auditoria = auditoria;
     }
 
 
@@ -88,18 +91,17 @@ public class ProducaoService {
        SALVAR OP
     ===================================== */
 
-    public OrdemProducao salvarOrdem(
-            OrdemProducao ordem) {
-
-        return ordemRepository.save(ordem);
+    @Transactional
+    public OrdemProducao salvarAtualizacao(OrdemProducao ordem, String etapa, String statusProcesso,
+                                           Integer quantidadeDesvios, String operador, String observacao) {
+        OrdemProducao salva = ordemRepository.save(ordem);
+        var registro = registrarEtapa(salva, etapa, statusProcesso, quantidadeDesvios, operador, observacao);
+        auditoria.registrar(operador, "Lote atualizado", "OP %s · Lote %s · Registro %s · %s"
+                .formatted(salva.getNumeroOp(), salva.getLote(), registro.getId(), statusProcesso));
+        return salva;
     }
 
-
-    /* =====================================
-       REGISTRAR NOVA ETAPA
-    ===================================== */
-
-    public HistoricoProducao registrarEtapa(
+    private HistoricoProducao registrarEtapa(
             OrdemProducao ordem,
             String etapa,
             String statusProcesso,
@@ -173,6 +175,7 @@ public class ProducaoService {
        SALVAR JUSTIFICATIVA DO SUPERVISOR
     ===================================== */
 
+    @Transactional
     public HistoricoProducao salvarJustificativaSupervisor(
             Long historicoId,
             String justificativa,
@@ -212,8 +215,9 @@ public class ProducaoService {
                 LocalDateTime.now()
         );
 
-        return historicoRepository.save(
-                historico
-        );
+        var salva = historicoRepository.save(historico);
+        auditoria.registrar(supervisor, "Justificativa salva", "OP %s · Registro %s"
+                .formatted(salva.getOrdemProducao().getNumeroOp(), salva.getId()));
+        return salva;
     }
 }

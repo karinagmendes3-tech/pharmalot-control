@@ -57,26 +57,14 @@ public class HistoricoController {
         /*
          * Evita justificativa vazia.
          */
-        if (justificativa == null ||
-                justificativa.trim().isEmpty()) {
+        if (justificativa == null || justificativa.isBlank() || justificativa.strip().length() > 2000) {
 
             redirectAttributes.addFlashAttribute(
                     "erro",
-                    "Informe a justificativa do supervisor."
+                    "Informe uma justificativa de até 2.000 caracteres."
             );
 
             return "redirect:/historico";
-        }
-
-
-        /*
-         * Identifica automaticamente o usuário
-         * autenticado no sistema.
-         */
-        String supervisor = "Supervisor";
-
-        if (principal != null) {
-            supervisor = principal.getName();
         }
 
 
@@ -85,7 +73,7 @@ public class HistoricoController {
             producaoService.salvarJustificativaSupervisor(
                     historicoId,
                     justificativa.trim(),
-                    supervisor
+                    principal.getName()
             );
 
             redirectAttributes.addFlashAttribute(

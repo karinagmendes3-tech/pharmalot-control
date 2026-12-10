@@ -20,6 +20,10 @@
             <a href="/historico">Lotes atualizados</a>
             <a href="/relatorios" class="active" aria-current="page">Indicadores</a>
             <a href="/administracao">Importação Opcenter</a>
+            <a th:if="${administrador}" href="/usuarios">Usuários</a>
+            <form method="post" th:action="@{/logout}">
+                <button type="submit" class="menu-sair">Sair</button>
+            </form>
         </nav>
     </aside>
 
