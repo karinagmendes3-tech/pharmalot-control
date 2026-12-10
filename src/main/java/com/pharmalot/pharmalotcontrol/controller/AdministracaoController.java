@@ -12,6 +12,7 @@ import java.io.IOException;
 
 @Controller
 public class AdministracaoController {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AdministracaoController.class);
     private final ImportacaoOpcenterService importacao;
 
     public AdministracaoController(ImportacaoOpcenterService importacao) {
@@ -24,7 +25,7 @@ public class AdministracaoController {
     }
 
     @PostMapping("/administracao/importar")
-    public String importarBase(@RequestParam MultipartFile periodo, @RequestParam MultipartFile etapa,
+    public String importarBase(@RequestParam("periodo") MultipartFile periodo, @RequestParam("etapa") MultipartFile etapa,
                                RedirectAttributes mensagens) {
         try {
             var resultado = importacao.importar(periodo, etapa);
@@ -32,6 +33,9 @@ public class AdministracaoController {
                     .formatted(resultado.ops(), resultado.etapas()));
         } catch (IOException | IllegalArgumentException e) {
             mensagens.addFlashAttribute("erro", "Não foi possível importar: " + e.getMessage());
+        } catch (org.springframework.dao.DataAccessException | org.springframework.transaction.TransactionException e) {
+            log.error("Falha ao gravar a importação Opcenter", e);
+            mensagens.addFlashAttribute("erro", "Não foi possível gravar as planilhas no banco de dados.");
         }
         return "redirect:/administracao";
     }
