@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Primeiro acesso - Opcenter</title>
+    <link rel="stylesheet" href="/css/login.css">
+</head>
+<body>
+<main class="login-area">
+    <div class="login-card">
+        <img src="/images/logo.png" alt="Opcenter" class="logo">
+        <h1>Primeiro acesso</h1>
+        <p class="subtitle">Você pode escolher uma nova senha ou continuar com a senha inicial.</p>
+        <p th:if="${erro}" th:text="${erro}" role="alert"></p>
+
+        <form method="post" th:action="@{/primeiro-acesso/trocar}">
+            <label for="atual">Senha atual</label>
+            <input id="atual" name="atual" type="password" autocomplete="current-password" required>
+            <label for="nova">Nova senha</label>
+            <input id="nova" name="nova" type="password" autocomplete="new-password"
+                   minlength="12" maxlength="72" aria-describedby="requisito" required>
+            <small id="requisito">Use pelo menos 12 caracteres.</small>
+            <label for="confirmacao">Confirme a nova senha</label>
+            <input id="confirmacao" name="confirmacao" type="password" autocomplete="new-password"
+                   minlength="12" maxlength="72" required>
+            <button type="submit">Trocar senha</button>
+        </form>
+        <form method="post" th:action="@{/primeiro-acesso/manter}">
+            <button type="submit">Manter senha inicial</button>
+        </form>
+    </div>
+</main>
+</body>
+</html>

@@ -27,8 +27,10 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, AuditoriaService auditoria) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, AuditoriaService auditoria,
+                                                   UsuarioService usuarios) throws Exception {
         var entrada = new SimpleUrlAuthenticationSuccessHandler("/");
+        var primeiroAcesso = new SimpleUrlAuthenticationSuccessHandler("/primeiro-acesso");
         var saida = new SimpleUrlLogoutSuccessHandler();
         saida.setDefaultTargetUrl("/login?logout");
 
@@ -39,7 +41,9 @@ public class SecurityConfig {
                 .formLogin(form -> form.loginPage("/login")
                         .successHandler((request, response, authentication) -> {
                             auditoria.registrar(authentication.getName(), "Login", "");
-                            entrada.onAuthenticationSuccess(request, response, authentication);
+                            var destino = usuarios.precisaDecidirSenhaInicial(authentication.getName())
+                                    ? primeiroAcesso : entrada;
+                            destino.onAuthenticationSuccess(request, response, authentication);
                         })
                         .permitAll())
                 .logout(logout -> logout.logoutSuccessHandler((request, response, authentication) -> {

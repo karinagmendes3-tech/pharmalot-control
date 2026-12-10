@@ -1,6 +1,7 @@
 package com.pharmalot.pharmalotcontrol.model;
 
 import jakarta.persistence.*;
+import java.time.Instant;
 
 @Entity
 @Table(name = "usuario_sistema")
@@ -18,6 +19,9 @@ public class Usuario {
     @Column(nullable = false)
     private boolean administrador;
 
+    @Column(name = "primeiro_acesso_concluido_em")
+    private Instant primeiroAcessoConcluidoEm;
+
     protected Usuario() {
     }
 
@@ -32,4 +36,16 @@ public class Usuario {
     public String getNome() { return nome; }
     public String getSenhaHash() { return senhaHash; }
     public boolean isAdministrador() { return administrador; }
+
+    public boolean isPrimeiroAcessoPendente() {
+        return primeiroAcessoConcluidoEm == null;
+    }
+
+    public void concluirPrimeiroAcesso() {
+        primeiroAcessoConcluidoEm = Instant.now();
+    }
+
+    public void trocarSenha(String novoHash) {
+        senhaHash = novoHash;
+    }
 }

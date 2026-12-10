@@ -3,6 +3,7 @@ package com.pharmalot.pharmalotcontrol.service;
 import com.pharmalot.pharmalotcontrol.model.Usuario;
 import com.pharmalot.pharmalotcontrol.repository.UsuarioRepository;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -63,6 +64,52 @@ public class UsuarioService implements UserDetailsService {
             validarSenha(senha);
             entidades.persist(new Usuario("admin", "Administrador", encoder.encode(senha), true));
         }
+    }
+
+    @Transactional(readOnly = true)
+    public boolean precisaDecidirSenhaInicial(String login) {
+        return usuarios.findById(normalizar(login))
+                .map(Usuario::isPrimeiroAcessoPendente)
+                .orElse(false);
+    }
+
+    @Transactional
+    public void manterSenhaInicial(String login) {
+        Usuario conta = bloquearConta(login);
+        if (conta.isPrimeiroAcessoPendente()) {
+            conta.concluirPrimeiroAcesso();
+            auditoria.registrar(conta.getLogin(), "Senha inicial mantida", "");
+        }
+    }
+
+    @Transactional
+    public boolean trocarSenhaInicial(String login, String atual, String nova, String confirmacao) {
+        Usuario conta = bloquearConta(login);
+        if (!conta.isPrimeiroAcessoPendente()) {
+            return false;
+        }
+        if (atual.getBytes(StandardCharsets.UTF_8).length > 72 || !encoder.matches(atual, conta.getSenhaHash())) {
+            throw new IllegalArgumentException("A senha atual está incorreta.");
+        }
+        validarSenha(nova);
+        if (!nova.equals(confirmacao)) {
+            throw new IllegalArgumentException("A nova senha e a confirmação precisam ser iguais.");
+        }
+        if (nova.equals(atual)) {
+            throw new IllegalArgumentException("Escolha uma senha diferente da inicial.");
+        }
+        conta.trocarSenha(encoder.encode(nova));
+        conta.concluirPrimeiroAcesso();
+        auditoria.registrar(conta.getLogin(), "Senha inicial alterada", "");
+        return true;
+    }
+
+    private Usuario bloquearConta(String login) {
+        Usuario conta = entidades.find(Usuario.class, normalizar(login), LockModeType.PESSIMISTIC_WRITE);
+        if (conta == null) {
+            throw new UsernameNotFoundException("Usuário não encontrado.");
+        }
+        return conta;
     }
 
     private static void validarSenha(String senha) {

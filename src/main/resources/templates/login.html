@@ -26,6 +26,7 @@
 
             <p th:if="${param.error}" role="alert">Usuário ou senha inválidos.</p>
             <p th:if="${param.logout}">Você saiu do sistema.</p>
+            <p th:if="${param.senhaAlterada}" role="status">Senha alterada. Entre novamente com a nova senha.</p>
             <form method="post" th:action="@{/login}">
                 <input type="text" name="username" placeholder="Usuário" required>
                 <input type="password" name="password" placeholder="Senha" required>
