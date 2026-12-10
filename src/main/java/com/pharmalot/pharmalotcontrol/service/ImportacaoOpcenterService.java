@@ -4,18 +4,33 @@ import com.pharmalot.pharmalotcontrol.model.OpBase;
 import com.pharmalot.pharmalotcontrol.model.OpcenterEtapa;
 import com.pharmalot.pharmalotcontrol.repository.OpBaseRepository;
 import com.pharmalot.pharmalotcontrol.repository.OpcenterEtapaRepository;
-import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.openxml4j.exceptions.OpenXML4JException;
+import org.apache.poi.openxml4j.opc.OPCPackage;
+import org.apache.poi.openxml4j.opc.PackageAccess;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.DateUtil;
+import org.apache.poi.ss.util.CellReference;
+import org.apache.poi.util.XMLHelper;
+import org.apache.poi.xssf.eventusermodel.ReadOnlySharedStringsTable;
+import org.apache.poi.xssf.eventusermodel.XSSFReader;
+import org.apache.poi.xssf.eventusermodel.XSSFSheetXMLHandler;
+import org.apache.poi.xssf.usermodel.XSSFComment;
+import org.xml.sax.InputSource;
+import org.xml.sax.SAXException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.xml.parsers.ParserConfigurationException;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.*;
-import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 @Service
 public class ImportacaoOpcenterService {
@@ -25,6 +40,7 @@ public class ImportacaoOpcenterService {
             "PI Associada", "Versão da PI", "Qtde Desvios", "Qtde Comentarios");
     private static final List<String> COLUNAS_ETAPA = List.of("Processo Atual", "Status Processo", "Qtd.Desvios");
     private static final List<DateTimeFormatter> FORMATOS_DATA = List.of(
+            DateTimeFormatter.ISO_LOCAL_DATE_TIME,
             DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss"),
             DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm"));
 
@@ -41,24 +57,24 @@ public class ImportacaoOpcenterService {
         var ordens = new TreeMap<String, LinhaPeriodo>();
         var processos = new LinkedHashMap<ChaveEtapa, OpcenterEtapa>();
 
-        ler(periodo, "Período", COLUNAS_PERIODO, (linha, fmt) -> {
-            String op = chave(fmt, linha);
+        ler(periodo, "Período", COLUNAS_PERIODO, linha -> {
+            String op = chave(linha);
             var registro = new LinhaPeriodo(
-                    op, texto(fmt, linha, 1), texto(fmt, linha, 2), texto(fmt, linha, 3),
-                    texto(fmt, linha, 4), data(linha, fmt), texto(fmt, linha, 6),
-                    inteiro(fmt, linha, 8), inteiro(fmt, linha, 9));
+                    op, linha.texto(1), linha.texto(2), linha.texto(3),
+                    linha.texto(4), data(linha), linha.texto(6),
+                    inteiro(linha, 8), inteiro(linha, 9));
             ordens.merge(op, registro, ImportacaoOpcenterService::preferir);
         });
 
-        ler(porEtapa, "Etapa", COLUNAS_ETAPA, (linha, fmt) -> {
-            String op = chave(fmt, linha);
-            String lote = texto(fmt, linha, 4);
-            String etapa = texto(fmt, linha, 6);
-            String status = texto(fmt, linha, 7);
+        ler(porEtapa, "Etapa", COLUNAS_ETAPA, linha -> {
+            String op = chave(linha);
+            String lote = linha.texto(4);
+            String etapa = linha.texto(6);
+            String status = linha.texto(7);
             if (etapa.isBlank() || status.isBlank()) {
-                throw new IllegalArgumentException("Etapa ou status ausente na linha " + (linha.getRowNum() + 1));
+                throw new IllegalArgumentException("Etapa ou status ausente na linha " + linha.numero());
             }
-            int desvios = inteiro(fmt, linha, 8);
+            int desvios = inteiro(linha, 8);
             var chave = new ChaveEtapa(op, etapa.toUpperCase(Locale.ROOT), status.toUpperCase(Locale.ROOT));
             processos.merge(chave, new OpcenterEtapa(op, lote, etapa, status, desvios),
                     (anterior, atual) -> atual.getDesvios() > anterior.getDesvios() ? atual : anterior);
@@ -110,38 +126,52 @@ public class ImportacaoOpcenterService {
     }
 
     private static void ler(MultipartFile arquivo, String tipo, List<String> adicionais,
-                            BiConsumer<Row, DataFormatter> consumir) throws IOException {
-        try (var entrada = arquivo.getInputStream(); var pasta = WorkbookFactory.create(entrada)) {
-            var planilha = pasta.getSheetAt(0);
-            var fmt = new DataFormatter(Locale.ROOT);
-            var esperadas = new ArrayList<>(COLUNAS_COMUNS);
-            esperadas.addAll(adicionais);
-            var cabecalho = planilha.getRow(0);
-            for (int i = 0; i < esperadas.size(); i++) {
-                if (cabecalho == null || !esperadas.get(i).equalsIgnoreCase(texto(fmt, cabecalho, i))) {
-                    throw new IllegalArgumentException("Cabeçalho inválido no relatório por " + tipo
-                            + ". Coluna " + (i + 1) + " esperada: " + esperadas.get(i));
-                }
+                            Consumer<LinhaExcel> consumir) throws IOException {
+        var esperadas = new ArrayList<>(COLUNAS_COMUNS);
+        esperadas.addAll(adicionais);
+        var temporario = Files.createTempFile("opcenter-", ".xlsx");
+        try {
+            try (var entrada = arquivo.getInputStream()) {
+                Files.copy(entrada, temporario, StandardCopyOption.REPLACE_EXISTING);
             }
-            for (int i = 1; i <= planilha.getLastRowNum(); i++) {
-                var linha = planilha.getRow(i);
-                if (linha != null && !texto(fmt, linha, 0).isBlank()) {
-                    consumir.accept(linha, fmt);
+            try (var pasta = OPCPackage.open(temporario.toFile(), PackageAccess.READ)) {
+                var leitor = new XSSFReader(pasta);
+                var planilhas = leitor.getSheetsData();
+                if (!planilhas.hasNext()) {
+                    throw new IllegalArgumentException("Relatório por " + tipo + " sem planilha.");
                 }
+
+                boolean data1904;
+                try (var metadados = leitor.getWorkbookData()) {
+                    var propriedades = XMLHelper.newDocumentBuilder().parse(metadados)
+                            .getElementsByTagNameNS("*", "workbookPr").item(0);
+                    var atributo = propriedades == null ? null : propriedades.getAttributes().getNamedItem("date1904");
+                    data1904 = atributo != null && Set.of("1", "true").contains(atributo.getNodeValue());
+                }
+
+                var linhas = new LeitorDeLinhas(tipo, esperadas, consumir);
+                var parser = XMLHelper.newXMLReader();
+                parser.setContentHandler(new XSSFSheetXMLHandler(
+                        leitor.getStylesTable(), new ReadOnlySharedStringsTable(pasta), linhas,
+                        new FormatoOpcenter(data1904), false));
+                try (var planilha = planilhas.next()) {
+                    parser.parse(new InputSource(planilha));
+                }
+                linhas.validarCabecalhoPresente();
             }
+        } catch (OpenXML4JException | SAXException | ParserConfigurationException e) {
+            throw new IOException("Não foi possível ler o XLSX por " + tipo + ".", e);
+        } finally {
+            Files.deleteIfExists(temporario);
         }
     }
 
-    private static String texto(DataFormatter fmt, Row linha, int coluna) {
-        return fmt.formatCellValue(linha.getCell(coluna)).strip();
+    private static String chave(LinhaExcel linha) {
+        return linha.texto(0).toUpperCase(Locale.ROOT);
     }
 
-    private static String chave(DataFormatter fmt, Row linha) {
-        return texto(fmt, linha, 0).toUpperCase(Locale.ROOT);
-    }
-
-    private static int inteiro(DataFormatter fmt, Row linha, int coluna) {
-        String valor = texto(fmt, linha, coluna);
+    private static int inteiro(LinhaExcel linha, int coluna) {
+        String valor = linha.texto(coluna);
         if (valor.isEmpty()) {
             return 0;
         }
@@ -152,16 +182,12 @@ public class ImportacaoOpcenterService {
             }
         } catch (ArithmeticException | NumberFormatException ignored) {
         }
-        throw new IllegalArgumentException("Valor inteiro inválido na linha " + (linha.getRowNum() + 1)
+        throw new IllegalArgumentException("Valor inteiro inválido na linha " + linha.numero()
                 + ", coluna " + (coluna + 1));
     }
 
-    private static LocalDateTime data(Row linha, DataFormatter fmt) {
-        Cell celula = linha.getCell(5);
-        if (celula != null && celula.getCellType() == CellType.NUMERIC && DateUtil.isCellDateFormatted(celula)) {
-            return celula.getLocalDateTimeCellValue();
-        }
-        String valor = texto(fmt, linha, 5);
+    private static LocalDateTime data(LinhaExcel linha) {
+        String valor = linha.texto(5);
         if (valor.isBlank()) {
             return null;
         }
@@ -171,7 +197,81 @@ public class ImportacaoOpcenterService {
             } catch (DateTimeParseException ignored) {
             }
         }
-        throw new IllegalArgumentException("Data de criação inválida na linha " + (linha.getRowNum() + 1));
+        throw new IllegalArgumentException("Data de criação inválida na linha " + linha.numero());
+    }
+
+    private static final class FormatoOpcenter extends DataFormatter {
+        private final boolean data1904;
+
+        FormatoOpcenter(boolean data1904) {
+            super(Locale.ROOT);
+            this.data1904 = data1904;
+        }
+
+        @Override
+        public String formatRawCellContents(double valor, int indice, String formato) {
+            if (DateUtil.isADateFormat(indice, formato) && DateUtil.isValidExcelDate(valor)) {
+                return DateUtil.getLocalDateTime(valor, data1904).toString();
+            }
+            return super.formatRawCellContents(valor, indice, formato, data1904);
+        }
+    }
+
+    private record LinhaExcel(int numero, String[] colunas) {
+        String texto(int coluna) {
+            return Objects.requireNonNullElse(colunas[coluna], "").strip();
+        }
+    }
+
+    private static final class LeitorDeLinhas implements XSSFSheetXMLHandler.SheetContentsHandler {
+        private final String tipo;
+        private final List<String> esperadas;
+        private final Consumer<LinhaExcel> consumir;
+        private LinhaExcel linha;
+        private boolean cabecalhoLido;
+
+        LeitorDeLinhas(String tipo, List<String> esperadas, Consumer<LinhaExcel> consumir) {
+            this.tipo = tipo;
+            this.esperadas = esperadas;
+            this.consumir = consumir;
+        }
+
+        @Override
+        public void startRow(int indice) {
+            linha = new LinhaExcel(indice + 1, new String[esperadas.size()]);
+        }
+
+        @Override
+        public void cell(String referencia, String valor, XSSFComment comentario) {
+            int coluna = new CellReference(referencia).getCol();
+            if (coluna < esperadas.size()) {
+                linha.colunas()[coluna] = valor;
+            }
+        }
+
+        @Override
+        public void endRow(int indice) {
+            if (indice == 0) {
+                for (int coluna = 0; coluna < esperadas.size(); coluna++) {
+                    if (!esperadas.get(coluna).equalsIgnoreCase(linha.texto(coluna))) {
+                        throw new IllegalArgumentException("Cabeçalho inválido no relatório por " + tipo
+                                + ". Coluna " + (coluna + 1) + " esperada: " + esperadas.get(coluna));
+                    }
+                }
+                cabecalhoLido = true;
+                return;
+            }
+            validarCabecalhoPresente();
+            if (!linha.texto(0).isBlank()) {
+                consumir.accept(linha);
+            }
+        }
+
+        void validarCabecalhoPresente() {
+            if (!cabecalhoLido) {
+                throw new IllegalArgumentException("Cabeçalho ausente no relatório por " + tipo + ".");
+            }
+        }
     }
 
     public record Resultado(int ops, int etapas) {}
