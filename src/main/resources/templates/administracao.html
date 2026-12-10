@@ -61,107 +61,24 @@
         <!-- CARD DE IMPORTAÇÃO -->
         <section class="production-card">
 
-            <h2>Importar base de OPs e lotes</h2>
-
-            <p class="admin-description">
-                Importe a planilha contendo as OPs atualmente disponíveis.
-                Os dados serão utilizados para auxiliar o preenchimento
-                das informações na tela de Atualização lotes.
-            </p>
-
-
-            <form
-                    action="/administracao/importar"
-                    method="post"
-                    enctype="multipart/form-data"
-                    class="import-form">
-
+            <h2>Exportações diárias</h2>
+            <p>Selecione as duas exportações do Opcenter referentes à mesma atualização.</p>
+            <form th:action="@{/administracao/importar}" method="post"
+                  enctype="multipart/form-data" class="import-form">
                 <div class="form-group">
-
-                    <label for="arquivo">
-                        Arquivo Excel
-                    </label>
-
-                    <input
-                            type="file"
-                            id="arquivo"
-                            name="arquivo"
-                            accept=".xlsx"
-                            required>
-
+                    <label for="periodo">Relatório de OPs por Período (.xlsx)</label>
+                    <input type="file" id="periodo" name="periodo" accept=".xlsx" required>
                 </div>
-
-
-                <div class="file-info">
-
-                    <strong>Formato esperado da planilha:</strong>
-
-                    <div class="excel-columns">
-
-                        <span>OP</span>
-                        <span>LOTE</span>
-                        <span>PRODUTO</span>
-                        <span>ETAPA</span>
-
-                    </div>
-
-                    <p>
-                        A primeira linha da planilha deve conter os títulos
-                        das colunas. Os registros devem começar na segunda linha.
-                    </p>
-
+                <div class="form-group">
+                    <label for="etapa">Relatório de OPs por Etapa (.xlsx)</label>
+                    <input type="file" id="etapa" name="etapa" accept=".xlsx" required>
                 </div>
-
-
-                <button
-                        type="submit"
-                        class="btn-primary">
-
-                    Importar planilha
-
-                </button>
-
+                <button type="submit" class="btn-primary">Importar planilhas</button>
             </form>
-
+            <p>O relatório por Período atualiza as OPs presentes no arquivo. O relatório por Etapa
+                substitui a lista de processos da exportação anterior.</p>
         </section>
 
-
-        <!-- INFORMAÇÕES -->
-        <section class="production-card">
-
-            <h2>Como funciona a base importada</h2>
-
-            <div class="admin-info-grid">
-
-                <div class="admin-info-card">
-                    <h3>1. Importação</h3>
-                    <p>
-                        A planilha com as OPs em andamento é importada
-                        para o banco de dados do sistema.
-                    </p>
-                </div>
-
-                <div class="admin-info-card">
-                    <h3>2. Consulta</h3>
-                    <p>
-                        Ao informar uma OP na tela de Atualização lotes,
-                        o sistema procura automaticamente os dados
-                        existentes na base.
-                    </p>
-                </div>
-
-                <div class="admin-info-card">
-                    <h3>3. Atualização manual</h3>
-                    <p>
-                        Caso a OP não exista na base importada,
-                        o usuário poderá preencher normalmente
-                        as informações do lote.
-                    </p>
-                </div>
-
-            </div>
-
-        </section>
 
     </main>
 

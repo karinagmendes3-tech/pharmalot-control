@@ -2,6 +2,8 @@ package com.pharmalot.pharmalotcontrol.controller;
 
 import com.pharmalot.pharmalotcontrol.model.OrdemProducao;
 import com.pharmalot.pharmalotcontrol.service.ProducaoService;
+import com.pharmalot.pharmalotcontrol.service.OpBaseService;
+import com.pharmalot.pharmalotcontrol.repository.OpcenterEtapaRepository;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -18,8 +20,19 @@ public class ProducaoController {
 
     private final ProducaoService producaoService;
 
-    public ProducaoController(ProducaoService producaoService) {
+    private final OpBaseService opBaseService;
+    private final OpcenterEtapaRepository etapasOpcenter;
+
+    public ProducaoController(ProducaoService producaoService, OpBaseService opBaseService,
+                              OpcenterEtapaRepository etapasOpcenter) {
         this.producaoService = producaoService;
+        this.opBaseService = opBaseService;
+        this.etapasOpcenter = etapasOpcenter;
+    }
+
+    private void adicionarDadosOpcenter(String op, Model model) {
+        opBaseService.buscarPorOp(op).ifPresent(base -> model.addAttribute("baseOpcenter", base));
+        model.addAttribute("etapasOpcenter", etapasOpcenter.findByNumeroOpIgnoreCaseOrderByEtapaAsc(op));
     }
 
 
@@ -41,9 +54,17 @@ public class ProducaoController {
     @GetMapping("/producao/buscar")
     public String buscarOp(
             @RequestParam String numeroOp,
+            @RequestParam(defaultValue = "op") String tipoBusca,
             Model model) {
 
         String op = numeroOp.trim();
+        model.addAttribute("tipoBusca", tipoBusca);
+        model.addAttribute("termoBusca", op);
+        if ("lote".equals(tipoBusca)) {
+            model.addAttribute("opsDoLote", opBaseService.buscarPorLote(op));
+            return "producao";
+        }
+        adicionarDadosOpcenter(op, model);
 
         Optional<OrdemProducao> ordem =
                 producaoService.buscarPorOp(op);
@@ -233,6 +254,7 @@ public class ProducaoController {
         );
 
 
+        adicionarDadosOpcenter(ordemSalva.getNumeroOp(), model);
         return "producao";
     }
 }

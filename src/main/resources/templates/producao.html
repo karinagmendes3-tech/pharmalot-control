@@ -59,6 +59,23 @@
         </div>
 
 
+        <section class="production-card" th:if="${baseOpcenter != null or (etapasOpcenter != null and !etapasOpcenter.isEmpty())}">
+            <h2>Dados importados do Opcenter</h2>
+            <p th:if="${baseOpcenter != null}">
+                Status da OP <strong th:text="${baseOpcenter.statusOp}"></strong> ·
+                Lote <strong th:text="${baseOpcenter.lote}"></strong> ·
+                Desvios na OP <strong th:text="${baseOpcenter.quantidadeDesvios}"></strong>
+            </p>
+            <p th:if="${etapasOpcenter.isEmpty()}">Nenhuma etapa consta na última exportação para esta OP.</p>
+            <ul th:unless="${etapasOpcenter.isEmpty()}">
+                <li th:each="processo : ${etapasOpcenter}">
+                    <strong th:text="${processo.etapa}"></strong> ·
+                    <span th:text="${processo.status}"></span> ·
+                    <span th:text="|${processo.desvios} desvios|"></span>
+                </li>
+            </ul>
+        </section>
+
         <!-- ===================================== -->
         <!-- CARD 1 - DADOS DA OP -->
         <!-- ===================================== -->
@@ -68,7 +85,7 @@
             <div class="card-header">
                 <h2>Dados da Ordem de Produção</h2>
                 <p>
-                    Informe o número da OP para consultar os dados disponíveis.
+                    Busque pelo número da OP ou pelo lote para consultar as exportações do Opcenter.
                 </p>
             </div>
 
@@ -81,17 +98,25 @@
                     class="search-form"
             >
 
+                <div class="field">
+                    <label for="tipoBusca">Buscar por</label>
+                    <select id="tipoBusca" name="tipoBusca">
+                        <option value="op" th:selected="${tipoBusca != 'lote'}">OP</option>
+                        <option value="lote" th:selected="${tipoBusca == 'lote'}">Lote</option>
+                    </select>
+                </div>
+
                 <div class="field search-field">
 
                     <label for="numeroOpBusca">
-                        Número da OP
+                        Número
                     </label>
 
                     <input
                             id="numeroOpBusca"
                             name="numeroOp"
                             type="text"
-                            th:value="${ordem != null ? ordem.numeroOp : ''}"
+                            th:value="${termoBusca != null ? termoBusca : (ordem != null ? ordem.numeroOp : '')}"
                             placeholder="Ex.: 599029"
                             required
                     >
@@ -102,11 +127,21 @@
                         type="submit"
                         class="btn-primary search-button"
                 >
-                    Buscar OP
+                    Buscar
                 </button>
 
             </form>
 
+
+            <div th:if="${opsDoLote != null}">
+                <p th:if="${opsDoLote.isEmpty()}">Nenhuma OP encontrada para esse lote na base importada.</p>
+                <ul th:unless="${opsDoLote.isEmpty()}">
+                    <li th:each="opLote : ${opsDoLote}">
+                        <a th:href="@{/producao/buscar(numeroOp=${opLote.op})}" th:text="|OP ${opLote.op}|"></a>
+                        <span th:text="|${opLote.descricaoProduto} · ${opLote.statusOp}|"></span>
+                    </li>
+                </ul>
+            </div>
 
             <!-- ===================================== -->
             <!-- FORMULÁRIO DE SALVAMENTO -->
@@ -234,26 +269,38 @@
                                 required
                         >
 
-                            <option value="Pesagem">
+                            <option value="Pesagem" th:if="${etapasOpcenter == null or etapasOpcenter.isEmpty()}">
                                 Pesagem
                             </option>
 
-                            <option value="Manipulação">
+                            <option value="Manipulação" th:if="${etapasOpcenter == null or etapasOpcenter.isEmpty()}">
                                 Manipulação
                             </option>
 
-                            <option value="Compressão">
+                            <option value="Compressão" th:if="${etapasOpcenter == null or etapasOpcenter.isEmpty()}">
                                 Compressão
                             </option>
 
-                            <option value="Revestimento">
+                            <option value="Revestimento" th:if="${etapasOpcenter == null or etapasOpcenter.isEmpty()}">
                                 Revestimento
                             </option>
 
-                            <option value="Acondicionamento">
+                            <option value="Acondicionamento" th:if="${etapasOpcenter == null or etapasOpcenter.isEmpty()}">
                                 Acondicionamento
                             </option>
 
+                            <option value="" th:if="${etapasOpcenter != null and etapasOpcenter.size() > 1}">Selecione a etapa</option>
+                            <option th:each="processo : ${etapasOpcenter}"
+                                    th:value="${processo.etapa}"
+                                    th:data-desvios="${processo.desvios}"
+                                    th:text="|${processo.etapa} — ${processo.status}|"></option>
+                            <optgroup label="Outras etapas" th:if="${etapasOpcenter != null and !etapasOpcenter.isEmpty()}">
+                                <option>Pesagem</option>
+                                <option>Manipulação</option>
+                                <option>Compressão</option>
+                                <option>Revestimento</option>
+                                <option>Acondicionamento</option>
+                            </optgroup>
                         </select>
 
                     </div>
@@ -364,5 +411,16 @@
 
 </div>
 
+<script>
+    const etapaSelecionada = document.getElementById('etapa');
+    const campoDesvios = document.getElementById('quantidadeDesvios');
+    if (etapaSelecionada && campoDesvios) {
+        const preencherDesvios = () => {
+            campoDesvios.value = etapaSelecionada.selectedOptions[0]?.dataset.desvios ?? '0';
+        };
+        etapaSelecionada.addEventListener('change', preencherDesvios);
+        preencherDesvios();
+    }
+</script>
 </body>
 </html>

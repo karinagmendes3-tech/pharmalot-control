@@ -5,37 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Indicadores - Opcenter</title>
     <link rel="stylesheet" href="/css/dashboard.css">
-    <style>
-        .indicadores, .graficos {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-            gap: 20px;
-            margin-bottom: 20px;
-        }
-        .painel {
-            background: #fff;
-            border: 1px solid #dce5ef;
-            border-radius: 14px;
-            padding: 24px;
-            color: #183153;
-        }
-        .painel h2 { margin-bottom: 16px; font-size: 1.15rem; }
-        .painel dd { margin-top: 8px; font-size: 2rem; font-weight: bold; }
-        .barras { list-style: none; }
-        .barras li + li { margin-top: 16px; }
-        .rotulo { display: flex; justify-content: space-between; gap: 12px; }
-        meter { display: block; width: 100%; height: 16px; margin-top: 4px; }
-        meter::-webkit-meter-optimum-value { background: #2365bb; }
-        meter::-moz-meter-bar { background: #2365bb; }
-        @media (max-width: 720px) {
-            .dashboard { flex-direction: column; }
-            .sidebar { width: 100%; min-height: auto; }
-            .main-content { padding: 24px 16px; }
-        }
-    </style>
+    <link rel="stylesheet" href="/css/relatorios.css">
 </head>
 <body>
-<div class="dashboard">
+<div class="dashboard relatorios">
     <aside class="sidebar">
         <div class="logo-area">
             <img src="/images/logo.png" alt="">
@@ -56,51 +29,47 @@
             <p>Indicadores da base importada do Opcenter.</p>
         </header>
 
-        <dl class="indicadores">
-            <div class="painel">
-                <dt>OPs registradas</dt>
-                <dd th:text="${totalOps}">0</dd>
-            </div>
-            <div class="painel">
-                <dt>Lotes distintos</dt>
-                <dd th:text="${totalLotes}">0</dd>
-            </div>
+        <p th:if="${ultimaImportacao != null}"
+           th:text="|Última importação: ${#temporals.format(ultimaImportacao, 'dd/MM/yyyy HH:mm')}|"></p>
+        <form class="report-panel report-filters" method="get" th:action="@{/relatorios}">
+            <label>Criação a partir de <input type="date" name="inicio" th:value="${inicio}"></label>
+            <label>Criação até <input type="date" name="fim" th:value="${fim}"></label>
+            <label>Produto <input name="produto" th:value="${produto}" placeholder="Código ou descrição"></label>
+            <button type="submit" class="btn-primary">Filtrar</button>
+            <a href="/relatorios">Limpar</a>
+        </form>
+        <p th:if="${intervaloInvalido}" role="alert">A data inicial precisa ser anterior ou igual à data final.</p>
+
+        <dl class="report-totals">
+            <div class="report-panel"><dt>OPs integradas</dt><dd th:text="${totalOps}">0</dd></div>
+            <div class="report-panel"><dt>Lotes distintos</dt><dd th:text="${totalLotes}">0</dd></div>
+            <div class="report-panel"><dt>Desvios nas OPs</dt><dd th:text="${desvios}">0</dd></div>
+            <div class="report-panel"><dt>Comentários nas OPs</dt><dd th:text="${comentarios}">0</dd></div>
+            <div class="report-panel"><dt>Registros locais abandonados</dt><dd th:text="${abandonados}">0</dd></div>
+            <div class="report-panel"><dt>Justificativas pendentes</dt><dd th:text="${pendentes}">0</dd></div>
         </dl>
 
-        <p class="painel" th:if="${totalOps == 0}">
-            Ainda não há ordens importadas. <a href="/administracao">Importar planilha</a>
+        <p th:if="${totalOps == 0 and !intervaloInvalido}" class="report-panel">
+            Nenhuma OP importada para os filtros atuais. <a href="/administracao">Importar planilhas</a>
         </p>
 
-        <div class="graficos" th:if="${totalOps > 0}">
-            <section class="painel">
-                <h2>OPs por status</h2>
-                <ul class="barras">
-                    <li th:each="barra : ${status}">
-                        <div class="rotulo">
-                            <span th:text="${barra.rotulo}"></span>
-                            <strong th:text="${barra.quantidade}">0</strong>
-                        </div>
-                        <meter aria-hidden="true" min="0" th:max="${totalOps}"
-                               th:value="${barra.quantidade}"></meter>
-                    </li>
-                </ul>
-            </section>
-
-            <section class="painel">
-                <h2>OPs criadas por mês</h2>
-                <p th:if="${meses.isEmpty()}">Nenhuma OP importada tem data de criação.</p>
-                <ul class="barras" th:unless="${meses.isEmpty()}">
-                    <li th:each="barra : ${meses}">
-                        <div class="rotulo">
-                            <span th:text="${barra.rotulo}"></span>
-                            <strong th:text="${barra.quantidade}">0</strong>
-                        </div>
-                        <meter aria-hidden="true" min="0" th:max="${maximoMensal}"
-                               th:value="${barra.quantidade}"></meter>
+        <div class="report-charts" th:if="${totalOps > 0}">
+            <section class="report-panel" th:each="grafico : ${graficos}">
+                <h2 th:text="${grafico.titulo}"></h2>
+                <p th:if="${grafico.barras.isEmpty()}">Sem registros neste recorte.</p>
+                <ul class="report-bars" th:unless="${grafico.barras.isEmpty()}">
+                    <li th:each="barra : ${grafico.barras}">
+                        <span th:text="${barra.rotulo}"></span>
+                        <strong th:text="${barra.percentual == null ? barra.quantidade
+                            : barra.quantidade + ' (' + barra.percentual + ')'}"></strong>
+                        <meter class="report-meter" aria-hidden="true" min="0"
+                               th:max="${grafico.escala}" th:value="${barra.quantidade}"></meter>
                     </li>
                 </ul>
             </section>
         </div>
+        <p class="report-note">O mesmo lote pode aparecer em semanas diferentes, e uma OP pode aparecer em várias etapas.
+            Os abandonos e as justificativas vêm da aba <a href="/historico">Lotes atualizados</a>.</p>
     </main>
 </div>
 </body>

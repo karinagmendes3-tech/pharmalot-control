@@ -1,0 +1,117 @@
+.relatorios .main-content {
+    color: #183153;
+}
+
+.report-totals,
+.report-charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+    gap: 20px;
+}
+
+.report-totals {
+    margin-bottom: 20px;
+}
+
+.report-panel {
+    background: #fff;
+    border: 1px solid #dde5ef;
+    border-radius: 14px;
+    padding: 24px;
+}
+
+.report-totals dd {
+    margin-top: 8px;
+    font-size: 2rem;
+    font-weight: 700;
+}
+
+.report-panel h2 {
+    margin-bottom: 18px;
+    font-size: 1.15rem;
+}
+
+.report-bars {
+    display: grid;
+    gap: 16px;
+    list-style: none;
+}
+
+.report-bars li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 12px;
+}
+
+.report-meter {
+    --meter-color: #2365bb;
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 12px;
+}
+
+.report-meter::-webkit-meter-bar {
+    background: #e9eef5;
+    border: 0;
+}
+
+.report-meter::-webkit-meter-optimum-value {
+    background: var(--meter-color);
+}
+
+.report-meter::-moz-meter-bar {
+    background: var(--meter-color);
+}
+
+.report-meter-complete {
+    --meter-color: #14754d;
+}
+
+.report-meter-abandoned {
+    --meter-color: #b03542;
+}
+
+.report-meter-other {
+    --meter-color: #64758b;
+}
+
+@media (max-width: 720px) {
+    .relatorios {
+        flex-direction: column;
+    }
+
+    .relatorios .sidebar {
+        width: 100%;
+        min-height: auto;
+    }
+
+    .relatorios .menu {
+        flex-flow: row wrap;
+    }
+
+    .relatorios .main-content {
+        padding: 24px 16px;
+    }
+}
+
+.report-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: end;
+    margin-bottom: 20px;
+}
+
+.report-filters label {
+    display: grid;
+    gap: 5px;
+}
+
+.report-filters input {
+    min-height: 36px;
+    padding: 6px;
+}
+
+.report-note {
+    margin-top: 20px;
+}

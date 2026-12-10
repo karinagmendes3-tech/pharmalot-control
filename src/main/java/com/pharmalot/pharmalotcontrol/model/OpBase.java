@@ -40,6 +40,17 @@ public class OpBase {
     @Column(name = "data_importacao")
     private LocalDateTime dataImportacao;
 
+    @Column(name = "pi_associada")
+    private String piAssociada;
+
+    @Column(name = "quantidade_comentarios")
+    private Integer quantidadeComentarios;
+
+    public String getPiAssociada() { return piAssociada; }
+    public void setPiAssociada(String piAssociada) { this.piAssociada = piAssociada; }
+    public Integer getQuantidadeComentarios() { return quantidadeComentarios; }
+    public void setQuantidadeComentarios(Integer quantidadeComentarios) { this.quantidadeComentarios = quantidadeComentarios; }
+
     public OpBase() {
     }
 

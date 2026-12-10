@@ -1,84 +1,154 @@
 package com.pharmalot.pharmalotcontrol.controller;
 
+import com.pharmalot.pharmalotcontrol.model.OpBase;
 import com.pharmalot.pharmalotcontrol.repository.OpBaseRepository;
+import com.pharmalot.pharmalotcontrol.repository.OpcenterEtapaRepository;
+import com.pharmalot.pharmalotcontrol.repository.HistoricoProducaoRepository;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
-import java.text.Normalizer;
-import java.time.YearMonth;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.TreeMap;
+import java.time.temporal.TemporalAdjusters;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Controller
 public class RelatoriosController {
+    private final OpBaseRepository ordens;
+    private final OpcenterEtapaRepository etapas;
+    private final HistoricoProducaoRepository historico;
 
-    private final OpBaseRepository opBaseRepository;
-
-    public RelatoriosController(OpBaseRepository opBaseRepository) {
-        this.opBaseRepository = opBaseRepository;
+    public RelatoriosController(OpBaseRepository ordens, OpcenterEtapaRepository etapas,
+                                HistoricoProducaoRepository historico) {
+        this.ordens = ordens;
+        this.etapas = etapas;
+        this.historico = historico;
     }
 
     @GetMapping("/relatorios")
-    public String relatorios(Model model) {
-        var ordens = opBaseRepository.findAll();
+    public String relatorios(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inicio,
+                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fim,
+                             @RequestParam(defaultValue = "") String produto, Model model) {
+        model.addAttribute("inicio", inicio);
+        model.addAttribute("fim", fim);
+        model.addAttribute("produto", produto);
+        boolean intervaloInvalido = inicio != null && fim != null && inicio.isAfter(fim);
+        model.addAttribute("intervaloInvalido", intervaloInvalido);
+
+        var base = ordens.findAll();
+        var filtradas = base.stream()
+                .filter(op -> !intervaloInvalido && corresponde(op, inicio, fim, produto.strip()))
+                .toList();
+        var numeros = filtradas.stream().map(OpBase::getOp).map(RelatoriosController::chave)
+                .collect(Collectors.toSet());
         var lotes = new HashSet<String>();
-        var porMes = new TreeMap<YearMonth, Integer>();
-        int concluidas = 0;
-        int abandonadas = 0;
-        int emAndamento = 0;
-        int outros = 0;
-
-        for (var ordem : ordens) {
-            switch (normalizar(ordem.getStatusOp())) {
-                case "concluido", "concluida", "finalizado", "finalizada", "completed", "complete" -> concluidas++;
-                case "abandonado", "abandonada", "aborted", "abandoned" -> abandonadas++;
-                case "em andamento", "em execucao", "in progress", "running", "executing" -> emAndamento++;
-                default -> outros++;
-            }
-
-            var lote = ordem.getLote();
-            if (lote != null && !lote.isBlank()) {
-                lotes.add(lote.strip().toUpperCase(Locale.ROOT));
-            }
-            if (ordem.getDataHoraCriacao() != null) {
-                porMes.merge(YearMonth.from(ordem.getDataHoraCriacao()), 1, Integer::sum);
+        var status = new TreeMap<String, Integer>();
+        var semanas = new TreeMap<LocalDate, Set<String>>();
+        long desvios = 0;
+        long comentarios = 0;
+        for (OpBase op : filtradas) {
+            status.merge(rotulo(op.getStatusOp()), 1, Integer::sum);
+            desvios += Objects.requireNonNullElse(op.getQuantidadeDesvios(), 0);
+            comentarios += Objects.requireNonNullElse(op.getQuantidadeComentarios(), 0);
+            if (op.getLote() != null && !op.getLote().isBlank()) {
+                String lote = chave(op.getLote());
+                lotes.add(lote);
+                if (op.getDataHoraCriacao() != null) {
+                    LocalDate segunda = op.getDataHoraCriacao().toLocalDate()
+                            .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+                    semanas.computeIfAbsent(segunda, dia -> new HashSet<>()).add(lote);
+                }
             }
         }
 
-        var formato = DateTimeFormatter.ofPattern("MM/yyyy");
-        var meses = porMes.entrySet().stream()
-                .map(mes -> new Barra(mes.getKey().format(formato), mes.getValue()))
-                .toList();
+        var processos = new TreeMap<String, Integer>();
+        var emAndamentoPorEtapa = new TreeMap<String, Set<String>>();
+        for (var processo : etapas.findAll()) {
+            String numero = chave(processo.getNumeroOp());
+            if (numeros.contains(numero)) {
+                processos.merge(rotulo(processo.getStatus()), 1, Integer::sum);
+                if ("Em andamento".equalsIgnoreCase(processo.getStatus())) {
+                    emAndamentoPorEtapa.computeIfAbsent(processo.getEtapa(), nome -> new HashSet<>()).add(numero);
+                }
+            }
+        }
 
-        model.addAttribute("totalOps", ordens.size());
+        long abandonados = 0;
+        long pendentes = 0;
+        var justificativas = new TreeMap<String, Integer>();
+        for (var registro : historico.findAllByOrderByDataHoraRegistroDesc()) {
+            if ("Abandonado".equalsIgnoreCase(registro.getStatusProcesso())
+                    && numeros.contains(chave(registro.getOrdemProducao().getNumeroOp()))) {
+                abandonados++;
+                String justificativa = registro.getJustificativaSupervisor();
+                if (justificativa == null || justificativa.isBlank()) {
+                    pendentes++;
+                } else {
+                    justificativas.merge(justificativa.strip(), 1, Integer::sum);
+                }
+            }
+        }
+
+        var formato = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        var evolucao = new LinkedHashMap<String, Integer>();
+        semanas.forEach((dia, valores) -> evolucao.put(dia.format(formato), valores.size()));
+        var porEtapa = new TreeMap<String, Integer>();
+        emAndamentoPorEtapa.forEach((etapa, ops) -> porEtapa.put(etapa, ops.size()));
+
+        model.addAttribute("totalOps", filtradas.size());
         model.addAttribute("totalLotes", lotes.size());
-        model.addAttribute("status", List.of(
-                new Barra("Concluídas", concluidas),
-                new Barra("Abandonadas", abandonadas),
-                new Barra("Em andamento", emAndamento),
-                new Barra("Outros ou sem status", outros)
+        model.addAttribute("desvios", desvios);
+        model.addAttribute("comentarios", comentarios);
+        model.addAttribute("abandonados", abandonados);
+        model.addAttribute("pendentes", pendentes);
+        model.addAttribute("ultimaImportacao", base.stream().map(OpBase::getDataImportacao)
+                .filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null));
+        model.addAttribute("graficos", List.of(
+                Grafico.percentual("Status das OPs integradas", status),
+                Grafico.barras("Lotes integrados por semana de criação", evolucao),
+                Grafico.percentual("Situação dos processos exportados", processos),
+                Grafico.barras("OPs em andamento por etapa", porEtapa),
+                Grafico.barras("Justificativas registradas para abandonos", justificativas)
         ));
-        model.addAttribute("meses", meses);
-        model.addAttribute("maximoMensal", porMes.values().stream()
-                .mapToInt(Integer::intValue).max().orElse(1));
         return "relatorios";
     }
 
-    private static String normalizar(String status) {
-        if (status == null) {
-            return "";
-        }
-        return Normalizer.normalize(status, Normalizer.Form.NFD)
-                .replaceAll("\\p{M}+", "")
-                .strip()
-                .replaceAll("\\s+", " ")
-                .toLowerCase(Locale.ROOT);
+    private static boolean corresponde(OpBase op, LocalDate inicio, LocalDate fim, String produto) {
+        var dia = op.getDataHoraCriacao() == null ? null : op.getDataHoraCriacao().toLocalDate();
+        return (inicio == null || dia != null && !dia.isBefore(inicio))
+                && (fim == null || dia != null && !dia.isAfter(fim))
+                && (produto.isEmpty() || chave(op.getProduto()).contains(chave(produto))
+                        || chave(op.getDescricaoProduto()).contains(chave(produto)));
     }
 
-    public record Barra(String rotulo, int quantidade) {
+    private static String chave(String valor) {
+        return valor == null ? "" : valor.strip().toUpperCase(Locale.ROOT);
+    }
+
+    private static String rotulo(String valor) {
+        return valor == null || valor.isBlank() ? "Sem status" : valor.strip();
+    }
+
+    public record Barra(String rotulo, int quantidade, String percentual) {}
+
+    public record Grafico(String titulo, int escala, List<Barra> barras) {
+        static Grafico percentual(String titulo, Map<String, Integer> valores) {
+            int total = valores.values().stream().mapToInt(Integer::intValue).sum();
+            return new Grafico(titulo, Math.max(1, total), valores.entrySet().stream()
+                    .map(item -> new Barra(item.getKey(), item.getValue(),
+                            String.format(Locale.forLanguageTag("pt-BR"), "%.1f%%", 100.0 * item.getValue() / total)))
+                    .toList());
+        }
+
+        static Grafico barras(String titulo, Map<String, Integer> valores) {
+            int maior = valores.values().stream().mapToInt(Integer::intValue).max().orElse(1);
+            return new Grafico(titulo, maior, valores.entrySet().stream()
+                    .map(item -> new Barra(item.getKey(), item.getValue(), null)).toList());
+        }
     }
 }
