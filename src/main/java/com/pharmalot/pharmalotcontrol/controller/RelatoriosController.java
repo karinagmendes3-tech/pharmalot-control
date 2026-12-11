@@ -33,16 +33,21 @@ public class RelatoriosController {
     @GetMapping("/relatorios")
     public String relatorios(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inicio,
                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fim,
-                             @RequestParam(defaultValue = "") String produto, Model model) {
+                             @RequestParam(defaultValue = "") String produto,
+                             @RequestParam(name = "tipoLote", defaultValue = "TODOS") TipoLote tipoLote,
+                             Model model) {
         model.addAttribute("inicio", inicio);
         model.addAttribute("fim", fim);
         model.addAttribute("produto", produto);
+        model.addAttribute("tipoLote", tipoLote.name());
         boolean intervaloInvalido = inicio != null && fim != null && inicio.isAfter(fim);
         model.addAttribute("intervaloInvalido", intervaloInvalido);
 
         var base = ordens.findAll();
+        String termoProduto = chave(produto);
         var filtradas = base.stream()
-                .filter(op -> !intervaloInvalido && corresponde(op, inicio, fim, produto.strip()))
+                .filter(op -> !intervaloInvalido && corresponde(op, inicio, fim, termoProduto))
+                .filter(op -> tipoLote == TipoLote.TODOS || classificarTipo(op) == tipoLote)
                 .toList();
         var numeros = filtradas.stream().map(OpBase::getOp).map(RelatoriosController::chave)
                 .collect(Collectors.toSet());
@@ -122,8 +127,20 @@ public class RelatoriosController {
         var dia = op.getDataHoraCriacao() == null ? null : op.getDataHoraCriacao().toLocalDate();
         return (inicio == null || dia != null && !dia.isBefore(inicio))
                 && (fim == null || dia != null && !dia.isAfter(fim))
-                && (produto.isEmpty() || chave(op.getProduto()).contains(chave(produto))
-                        || chave(op.getDescricaoProduto()).contains(chave(produto)));
+                && (produto.isEmpty() || chave(op.getProduto()).contains(produto)
+                        || chave(op.getDescricaoProduto()).contains(produto));
+    }
+
+    private static TipoLote classificarTipo(OpBase op) {
+        String descricao = chave(op.getDescricaoProduto());
+        if (descricao.isEmpty()) {
+            return TipoLote.SEM_CLASSIFICACAO;
+        }
+        return descricao.startsWith("SA") ? TipoLote.SEMIACABADO : TipoLote.ACABADO;
+    }
+
+    public enum TipoLote {
+        TODOS, ACABADO, SEMIACABADO, SEM_CLASSIFICACAO
     }
 
     private static String chave(String valor) {

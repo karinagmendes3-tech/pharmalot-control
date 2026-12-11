@@ -20,6 +20,14 @@
         <p th:if="${ultimaImportacao != null}"
            th:text="|Última importação: ${#temporals.format(ultimaImportacao, 'dd/MM/yyyy HH:mm')}|"></p>
         <form class="report-panel report-filters" method="get" th:action="@{/relatorios}">
+            <label for="tipoLote">Tipo de lote
+                <select id="tipoLote" name="tipoLote">
+                    <option value="TODOS" th:selected="${tipoLote == 'TODOS'}">Todos</option>
+                    <option value="ACABADO" th:selected="${tipoLote == 'ACABADO'}">Acabado (embalagem)</option>
+                    <option value="SEMIACABADO" th:selected="${tipoLote == 'SEMIACABADO'}">Semiacabado</option>
+                    <option value="SEM_CLASSIFICACAO" th:selected="${tipoLote == 'SEM_CLASSIFICACAO'}">Sem classificação</option>
+                </select>
+            </label>
             <label>Criação a partir de <input type="date" name="inicio" th:value="${inicio}"></label>
             <label>Criação até <input type="date" name="fim" th:value="${fim}"></label>
             <label>Produto <input name="produto" th:value="${produto}" placeholder="Código ou descrição"></label>
@@ -56,7 +64,9 @@
                 </ul>
             </section>
         </div>
-        <p class="report-note">O mesmo lote pode aparecer em semanas diferentes, e uma OP pode aparecer em várias etapas.
+        <p class="report-note">Produtos com descrição iniciada por SA são classificados como semiacabados.
+            Produtos sem descrição ficam sem classificação. O mesmo lote pode aparecer em semanas diferentes,
+            e uma OP pode aparecer em várias etapas.
             Os abandonos e as justificativas vêm da aba <a href="/historico">Lotes atualizados</a>.</p>
     </main>
 </div>
