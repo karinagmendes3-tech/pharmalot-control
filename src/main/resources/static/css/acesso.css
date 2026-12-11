@@ -54,11 +54,19 @@
     width: min(100%, 425px);
 }
 
-.acesso-projeto p {
+.acesso-descricao {
     margin: 23px 0 0;
     color: #36536f;
     font-size: 1.02rem;
     font-weight: 600;
+}
+
+.acesso-descricao strong {
+    display: block;
+    margin-bottom: 4px;
+    color: #152c48;
+    font-size: 1.65rem;
+    font-weight: 700;
 }
 
 .acesso-empresa {
@@ -152,30 +160,81 @@
 }
 
 @media (max-width: 700px) {
+    .acesso {
+        padding: 12px;
+    }
+
     .acesso-layout {
         grid-template-columns: 1fr;
         min-height: 0;
+        border-radius: 16px;
     }
 
     .acesso-marcas {
-        gap: 15px;
-        border-right: 0;
-        border-bottom: 1px solid #dfebf5;
+        grid-template: "teuto etop" auto "descricao descricao" 1fr / minmax(0, 1fr) minmax(0, 1fr);
+        align-items: start;
+        gap: 19px 12px;
+        padding: 16px 18px 20px;
+        border: 0;
+        background: repeating-radial-gradient(circle at 102% 96%, transparent 0 22px, #ffffff13 23px 24px),
+                    linear-gradient(135deg, #062c49, #087da2);
+    }
+
+    .acesso-projeto {
+        display: contents;
+    }
+
+    .marca-etop,
+    .marca-teuto {
+        padding: 6px 8px;
+        border-radius: 6px;
+        background: #fff;
     }
 
     .marca-etop {
-        width: min(100%, 320px);
-    }
-
-    .marca-teuto {
-        width: min(100%, 155px);
+        grid-area: etop;
+        justify-self: end;
+        width: min(100%, 158px);
     }
 
     .acesso-empresa {
-        padding-top: 14px;
+        grid-area: teuto;
+        border: 0;
+        padding: 0;
     }
 
-    .acesso-projeto p {
-        margin-top: 12px;
+    .marca-teuto {
+        width: min(100%, 135px);
+    }
+
+    .acesso-descricao {
+        grid-area: descricao;
+        margin: 0;
+        color: #e0f2fe;
+        font-size: .95rem;
+    }
+
+    .acesso-descricao::before {
+        content: "";
+        display: block;
+        width: 32px;
+        height: 3px;
+        margin-bottom: 9px;
+        border-radius: 2px;
+        background: #6ad9ef;
+    }
+
+    .acesso-descricao strong {
+        color: white;
+        font-size: clamp(1.8rem, 8vw, 2.35rem);
+        line-height: 1.1;
+    }
+
+    .acesso-conta {
+        padding: 20px 18px 24px;
+    }
+
+    .acesso-formulario header p {
+        margin-bottom: 18px;
     }
 }
