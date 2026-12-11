@@ -5,6 +5,7 @@ import com.pharmalot.pharmalotcontrol.repository.UsuarioRepository;
 import com.pharmalot.pharmalotcontrol.service.UsuarioService;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -49,6 +50,35 @@ public class UsuariosController {
             mensagens.addFlashAttribute("erro", e.getMessage());
         } catch (DataIntegrityViolationException e) {
             mensagens.addFlashAttribute("erro", "Não foi possível criar a conta. Verifique se o usuário já existe.");
+        }
+        return "redirect:/usuarios";
+    }
+
+    @PostMapping("/senha")
+    public String redefinirSenha(@RequestParam("login") String login, @RequestParam("senha") String senha,
+                                 @RequestParam("confirmacao") String confirmacao, Principal principal,
+                                 RedirectAttributes mensagens) {
+        try {
+            servico.redefinirSenha(login, senha, confirmacao, principal.getName());
+            mensagens.addFlashAttribute("sucesso", "Senha temporária salva. Entregue-a ao usuário para o próximo login.");
+        } catch (IllegalArgumentException | UsernameNotFoundException e) {
+            mensagens.addFlashAttribute("erro", e.getMessage());
+        }
+        return "redirect:/usuarios";
+    }
+
+    @PostMapping("/excluir")
+    public String excluir(@RequestParam("login") String login,
+                          @RequestParam(name = "confirmar", defaultValue = "false") boolean confirmar,
+                          Principal principal, RedirectAttributes mensagens) {
+        try {
+            if (!confirmar) {
+                throw new IllegalArgumentException("Confirme a exclusão da conta.");
+            }
+            servico.excluir(login, principal.getName());
+            mensagens.addFlashAttribute("sucesso", "Conta excluída. O histórico de atividades foi preservado.");
+        } catch (IllegalArgumentException | UsernameNotFoundException e) {
+            mensagens.addFlashAttribute("erro", e.getMessage());
         }
         return "redirect:/usuarios";
     }

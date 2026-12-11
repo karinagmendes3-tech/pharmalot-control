@@ -3,7 +3,10 @@ package com.pharmalot.pharmalotcontrol.controller;
 import com.pharmalot.pharmalotcontrol.model.EtapaProducao;
 import com.pharmalot.pharmalotcontrol.service.EtapaService;
 
+import com.pharmalot.pharmalotcontrol.model.UsuarioAutenticado;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.ui.Model;
 
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,6 +29,11 @@ public class HomeController {
     /* =====================================
        HOME
     ===================================== */
+
+    @ModelAttribute("nomeLogado")
+    public String nomeLogado(@AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return usuario == null ? "" : usuario.getNome();
+    }
 
     @GetMapping("/")
     public String home() {

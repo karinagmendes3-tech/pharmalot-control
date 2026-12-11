@@ -2,6 +2,7 @@ package com.pharmalot.pharmalotcontrol.model;
 
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "usuario_sistema")
@@ -22,13 +23,19 @@ public class Usuario {
     @Column(name = "primeiro_acesso_concluido_em")
     private Instant primeiroAcessoConcluidoEm;
 
+    @Column(name = "excluido_em")
+    private Instant excluidoEm;
+
+    @Column(name = "revisao_senha", length = 36)
+    private String revisaoSenha;
+
     protected Usuario() {
     }
 
     public Usuario(String login, String nome, String senhaHash, boolean administrador) {
         this.login = login;
         this.nome = nome;
-        this.senhaHash = senhaHash;
+        trocarSenha(senhaHash);
         this.administrador = administrador;
     }
 
@@ -47,5 +54,24 @@ public class Usuario {
 
     public void trocarSenha(String novoHash) {
         senhaHash = novoHash;
+        revisaoSenha = UUID.randomUUID().toString();
+    }
+
+    public void redefinirSenha(String novoHash) {
+        trocarSenha(novoHash);
+        primeiroAcessoConcluidoEm = null;
+    }
+
+    public boolean isExcluido() {
+        return excluidoEm != null;
+    }
+
+    public String getRevisaoSenha() {
+        return revisaoSenha;
+    }
+
+    public void excluir() {
+        excluidoEm = Instant.now();
+        trocarSenha("!");
     }
 }

@@ -1,0 +1,97 @@
+.home .main-content {
+    max-width: 1440px;
+    padding: clamp(20px, 4vw, 56px);
+}
+
+.home-saudacao {
+    background: radial-gradient(ellipse at top right, #2455a4 0%, transparent 57%),
+                linear-gradient(135deg, #102a51, #163767);
+    color: #fff;
+    border-radius: 20px;
+    padding: clamp(26px, 5vw, 64px);
+    overflow-wrap: anywhere;
+}
+
+.home-saudacao p {
+    color: #c8dcff;
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0 0 14px;
+}
+
+.home-saudacao h1 {
+    color: inherit;
+    font-size: clamp(1.9rem, 4vw, 3.25rem);
+    line-height: 1.12;
+    margin: 0;
+}
+
+.home-atalhos {
+    margin-top: 36px;
+    color: #183153;
+}
+
+.home-atalhos h2 {
+    font-size: 1.25rem;
+    margin-bottom: 16px;
+}
+
+.home-grade {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+    gap: 16px;
+}
+
+.home-cartao {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px 16px;
+    align-content: start;
+    background: #fff;
+    border: 1px solid #dde7f3;
+    border-radius: 14px;
+    color: inherit;
+    text-decoration: none;
+    min-height: 128px;
+    padding: 22px;
+}
+
+.home-cartao h3 {
+    font-size: 1.08rem;
+}
+
+.home-cartao p {
+    color: #455a73;
+    font-size: .94rem;
+    line-height: 1.5;
+}
+
+.home-cartao span {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    color: #1248b3;
+    font-size: 1.25rem;
+}
+
+.home-cartao:hover,
+.home-cartao:focus-visible {
+    border-color: #1248b3;
+    outline: 2px solid #1248b3;
+    outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+    .home {
+        flex-direction: column;
+    }
+
+    .home .sidebar {
+        width: 100%;
+        min-height: auto;
+    }
+
+    .home .menu {
+        flex-flow: row wrap;
+        align-items: center;
+    }
+}

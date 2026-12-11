@@ -1,27 +1,22 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Home - Controle de Lotes Opcenter</title>
     <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/home.css">
 </head>
 <body>
-
-<div class="dashboard">
-
-    <!-- Barra lateral -->
+<div class="dashboard home">
     <aside class="sidebar">
         <div class="logo-area">
-            <img src="/images/logo.png" alt="Logo">
+            <img src="/images/logo.png" alt="">
             <h2>Opcenter</h2>
         </div>
-
-        <nav class="menu">
-            <a href="/">Home</a>
-            <a th:if="false" href="/logbook">Logbook</a>
+        <nav class="menu" aria-label="Menu principal">
+            <a href="/" class="active" aria-current="page">Home</a>
             <a href="/producao">Atualização lotes</a>
-            <a th:if="false" href="/equipamentos">Equipamentos</a>
             <a href="/historico">Lotes atualizados</a>
             <a href="/relatorios">Indicadores</a>
             <a href="/administracao">Importação Opcenter</a>
@@ -32,32 +27,43 @@
         </nav>
     </aside>
 
-    <!-- Conteúdo principal -->
-    <main class="content">
-        <header>
-            <h1>Bem-vindo ao Controle de Lotes Opcenter</h1>
-            <p>Gestão operacional inteligente para produção farmacêutica.</p>
+    <main class="main-content">
+        <header class="home-saudacao">
+            <p>Controle de Lotes Opcenter</p>
+            <h1 th:text="|Olá, ${nomeLogado}!|">Olá!</h1>
         </header>
 
-        <section class="cards">
-            <a th:if="false" href="/logbook" class="card">
-                <h3>Logbook</h3>
-                <p>Gerencie registros operacionais por equipamento.</p>
-            </a>
-
-            <a href="/producao" class="card">
-                <h3>Atualização lotes</h3>
-                <p>Acompanhe etapas e campanhas produtivas.</p>
-            </a>
-
-            <a href="/relatorios" class="card">
-                <h3>Indicadores</h3>
-                <p>Visualize indicadores e histórico documental.</p>
-            </a>
+        <section class="home-atalhos" aria-labelledby="atalhos-titulo">
+            <h2 id="atalhos-titulo">Áreas de trabalho</h2>
+            <div class="home-grade">
+                <a href="/producao" class="home-cartao">
+                    <h3>Atualização lotes</h3>
+                    <p>Busque uma OP ou um lote e registre o status da etapa.</p>
+                    <span aria-hidden="true">→</span>
+                </a>
+                <a href="/historico" class="home-cartao">
+                    <h3>Lotes atualizados</h3>
+                    <p>Consulte os registros por status e justifique os abandonos.</p>
+                    <span aria-hidden="true">→</span>
+                </a>
+                <a href="/relatorios" class="home-cartao">
+                    <h3>Indicadores</h3>
+                    <p>Acompanhe as OPs integradas e a evolução da produção.</p>
+                    <span aria-hidden="true">→</span>
+                </a>
+                <a href="/administracao" class="home-cartao">
+                    <h3>Importação Opcenter</h3>
+                    <p>Carregue as exportações de OPs por Período e por Etapa.</p>
+                    <span aria-hidden="true">→</span>
+                </a>
+                <a th:if="${administrador}" href="/usuarios" class="home-cartao">
+                    <h3>Usuários</h3>
+                    <p>Gerencie contas e consulte o registro de atividades.</p>
+                    <span aria-hidden="true">→</span>
+                </a>
+            </div>
         </section>
     </main>
-
 </div>
-
 </body>
 </html>

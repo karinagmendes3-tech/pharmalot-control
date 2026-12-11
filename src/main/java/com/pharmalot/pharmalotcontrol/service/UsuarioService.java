@@ -1,10 +1,10 @@
 package com.pharmalot.pharmalotcontrol.service;
 
 import com.pharmalot.pharmalotcontrol.model.Usuario;
+import com.pharmalot.pharmalotcontrol.model.UsuarioAutenticado;
 import com.pharmalot.pharmalotcontrol.repository.UsuarioRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Objects;
 
 @Service
 public class UsuarioService implements UserDetailsService {
@@ -32,11 +33,9 @@ public class UsuarioService implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(String login) {
         Usuario usuario = usuarios.findById(normalizar(login))
+                .filter(conta -> !conta.isExcluido())
                 .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado."));
-        return User.withUsername(usuario.getLogin())
-                .password(usuario.getSenhaHash())
-                .roles(usuario.isAdministrador() ? "ADMIN" : "USUARIO")
-                .build();
+        return new UsuarioAutenticado(usuario);
     }
 
     @Transactional
@@ -67,6 +66,43 @@ public class UsuarioService implements UserDetailsService {
     }
 
     @Transactional(readOnly = true)
+    public boolean sessaoValida(UsuarioAutenticado sessao) {
+        return usuarios.findById(sessao.getUsername())
+                .filter(conta -> !conta.isExcluido())
+                .map(conta -> Objects.equals(conta.getRevisaoSenha(), sessao.getRevisaoSenha()))
+                .orElse(false);
+    }
+
+    @Transactional
+    public void redefinirSenha(String login, String senha, String confirmacao, String administrador) {
+        Usuario conta = contaGerenciavel(login);
+        validarSenha(senha);
+        if (!senha.equals(confirmacao)) {
+            throw new IllegalArgumentException("A senha e a confirmação precisam ser iguais.");
+        }
+        if (encoder.matches(senha, conta.getSenhaHash())) {
+            throw new IllegalArgumentException("Escolha uma senha temporária diferente da atual.");
+        }
+        conta.redefinirSenha(encoder.encode(senha));
+        auditoria.registrar(administrador, "Senha redefinida", conta.getLogin());
+    }
+
+    @Transactional
+    public void excluir(String login, String administrador) {
+        Usuario conta = contaGerenciavel(login);
+        conta.excluir();
+        auditoria.registrar(administrador, "Usuário excluído", conta.getLogin());
+    }
+
+    private Usuario contaGerenciavel(String login) {
+        Usuario conta = bloquearConta(login);
+        if (conta.isAdministrador() || conta.isExcluido()) {
+            throw new IllegalArgumentException("Esta conta não está disponível para essa ação.");
+        }
+        return conta;
+    }
+
+    @Transactional(readOnly = true)
     public boolean precisaDecidirSenhaInicial(String login) {
         return usuarios.findById(normalizar(login))
                 .map(Usuario::isPrimeiroAcessoPendente)
@@ -76,7 +112,7 @@ public class UsuarioService implements UserDetailsService {
     @Transactional
     public void manterSenhaInicial(String login) {
         Usuario conta = bloquearConta(login);
-        if (conta.isPrimeiroAcessoPendente()) {
+        if (!conta.isExcluido() && conta.isPrimeiroAcessoPendente()) {
             conta.concluirPrimeiroAcesso();
             auditoria.registrar(conta.getLogin(), "Senha inicial mantida", "");
         }
@@ -85,7 +121,7 @@ public class UsuarioService implements UserDetailsService {
     @Transactional
     public boolean trocarSenhaInicial(String login, String atual, String nova, String confirmacao) {
         Usuario conta = bloquearConta(login);
-        if (!conta.isPrimeiroAcessoPendente()) {
+        if (conta.isExcluido() || !conta.isPrimeiroAcessoPendente()) {
             return false;
         }
         if (atual.getBytes(StandardCharsets.UTF_8).length > 72 || !encoder.matches(atual, conta.getSenhaHash())) {

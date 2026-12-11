@@ -463,3 +463,33 @@ th {
     gap: 16px;
     margin: 12px 0;
 }
+
+.usuarios .acoes-conta {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 8px;
+    min-width: 175px;
+}
+
+.usuarios .acoes-conta summary {
+    cursor: pointer;
+    color: #1248b3;
+    font-weight: 600;
+}
+
+.usuarios .acoes-conta form {
+    display: grid;
+    gap: 8px;
+    padding: 10px 0;
+}
+
+.usuarios .acoes-conta input[type="password"] {
+    display: block;
+    max-width: 100%;
+    margin-top: 4px;
+    padding: 6px;
+}
+
+.usuarios .acoes-conta .botao-excluir {
+    background: #9d2836;
+}

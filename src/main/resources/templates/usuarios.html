@@ -56,12 +56,44 @@
         <section class="production-card painel-tabela">
             <h2>Contas cadastradas</h2>
             <table>
-                <thead><tr><th>Usuário</th><th>Nome</th><th>Perfil</th></tr></thead>
+                <thead><tr><th>Usuário</th><th>Nome</th><th>Perfil</th><th>Situação</th><th>Ações</th></tr></thead>
                 <tbody>
                 <tr th:each="conta : ${contas}">
                     <td th:text="${conta.login}"></td>
                     <td th:text="${conta.nome}"></td>
                     <td th:text="${conta.administrador ? 'Administrador' : 'Usuário'}"></td>
+                    <td th:text="${conta.excluido ? 'Excluída' : 'Ativa'}"></td>
+                    <td>
+                        <div class="acoes-conta" th:if="${!conta.administrador and !conta.excluido}">
+                            <details>
+                                <summary>Redefinir senha</summary>
+                                <form method="post" th:action="@{/usuarios/senha}">
+                                    <input type="hidden" name="login" th:value="${conta.login}">
+                                    <label>Nova senha temporária
+                                        <input type="password" name="senha" required minlength="12" maxlength="72"
+                                               autocomplete="new-password">
+                                    </label>
+                                    <label>Confirme a senha
+                                        <input type="password" name="confirmacao" required minlength="12" maxlength="72"
+                                               autocomplete="new-password">
+                                    </label>
+                                    <button type="submit" class="btn-primary">Salvar nova senha</button>
+                                </form>
+                            </details>
+                            <details>
+                                <summary>Excluir usuário</summary>
+                                <form method="post" th:action="@{/usuarios/excluir}">
+                                    <input type="hidden" name="login" th:value="${conta.login}">
+                                    <label class="confirmar-exclusao">
+                                        <input type="checkbox" name="confirmar" value="true" required>
+                                        Confirmo a remoção do acesso. O histórico será mantido.
+                                    </label>
+                                    <button type="submit" class="btn-primary botao-excluir">Excluir conta</button>
+                                </form>
+                            </details>
+                        </div>
+                        <a th:href="@{/usuarios(usuario=${conta.login})}">Ver atividades</a>
+                    </td>
                 </tr>
                 </tbody>
             </table>
