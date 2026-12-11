@@ -59,6 +59,10 @@ public class ProducaoController {
             Model model) {
 
         String op = numeroOp.trim();
+        if (op.isBlank()) {
+            model.addAttribute("registroErro", "Informe o número da OP ou do lote.");
+            return "producao";
+        }
         model.addAttribute("tipoBusca", tipoBusca);
         model.addAttribute("termoBusca", op);
         if ("lote".equals(tipoBusca)) {
@@ -143,6 +147,10 @@ public class ProducaoController {
         ===================================== */
 
         String op = numeroOp.trim();
+        if (op.isBlank()) {
+            model.addAttribute("registroErro", "Informe o número da OP ou do lote.");
+            return "producao";
+        }
 
         Optional<OrdemProducao> existente =
                 producaoService.buscarPorOp(op);

@@ -218,3 +218,23 @@ input,
 button {
     font-family: inherit;
 }
+
+.primeiro-acesso {
+    padding: 20px 12px;
+}
+
+.primeiro-acesso .login-card {
+    width: min(100%, 410px);
+    margin: 0;
+}
+
+.primeiro-acesso form label {
+    display: block;
+    text-align: left;
+    margin-bottom: 6px;
+    font-weight: 600;
+}
+
+.primeiro-acesso input {
+    font-size: 16px;
+}

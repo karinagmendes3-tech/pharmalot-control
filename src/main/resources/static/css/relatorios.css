@@ -75,25 +75,6 @@
     --meter-color: #64758b;
 }
 
-@media (max-width: 720px) {
-    .relatorios {
-        flex-direction: column;
-    }
-
-    .relatorios .sidebar {
-        width: 100%;
-        min-height: auto;
-    }
-
-    .relatorios .menu {
-        flex-flow: row wrap;
-    }
-
-    .relatorios .main-content {
-        padding: 24px 16px;
-    }
-}
-
 .report-filters {
     display: flex;
     flex-wrap: wrap;
@@ -114,4 +95,16 @@
 
 .report-note {
     margin-top: 20px;
+}
+
+@media (max-width: 700px) {
+    .report-totals {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .report-panel {
+        padding: 16px;
+        overflow-wrap: anywhere;
+    }
 }

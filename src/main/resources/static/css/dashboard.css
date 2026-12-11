@@ -43,8 +43,13 @@ body {
 
 .logo-area img,
 .sidebar-logo {
-    width: 80px;
-    margin-bottom: 10px;
+    display: block;
+    width: min(100%, 180px);
+    height: auto;
+    margin: 0 auto 10px;
+    padding: 10px 12px;
+    background: #fff;
+    border-radius: 10px;
 }
 
 .logo-area h2 {
@@ -275,22 +280,69 @@ th {
     }
 }
 
+.sidebar .menu-toggle {
+    display: none;
+}
+
 @media (max-width: 900px) {
 
     .dashboard {
         flex-direction: column;
     }
 
-    .sidebar {
+    .dashboard .sidebar {
         width: 100%;
         min-height: auto;
+        padding: 12px 16px;
     }
 
-    .menu,
-    .sidebar nav {
-        flex-direction: row;
-        flex-wrap: wrap;
-        justify-content: center;
+    .sidebar-cabecalho {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .sidebar-cabecalho .logo-area {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .sidebar-cabecalho .logo-area img {
+        width: 108px;
+        margin: 0;
+        padding: 5px 7px;
+        border-radius: 6px;
+    }
+
+    .sidebar-cabecalho .logo-area h2 {
+        font-size: 1rem;
+    }
+
+    .sidebar .menu-toggle:not([hidden]) {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 12px;
+        border: 1px solid #a4bde7;
+        border-radius: 8px;
+        background: transparent;
+        color: white;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .dashboard .sidebar .menu {
+        flex-flow: column nowrap;
+        align-items: stretch;
+        gap: 4px;
+        margin-top: 12px;
+    }
+
+    .dashboard .sidebar.menu-recolhido .menu {
+        display: none;
     }
 
     .content,
@@ -494,4 +546,88 @@ th {
 
 .usuarios .acoes-conta .botao-excluir {
     background: #9d2836;
+}
+
+
+@media (max-width: 700px) {
+    .content, .main-content {
+        padding: 20px 16px;
+    }
+
+    .dashboard :is(input:not([type="hidden"]), select, textarea) {
+        max-width: 100%;
+        font-size: 16px;
+    }
+
+    .dashboard :is(button, summary, .menu a) {
+        min-height: 44px;
+    }
+
+    .production-card, .report-panel {
+        padding: 16px;
+    }
+
+    .report-filters label, .report-filters input {
+        width: 100%;
+    }
+
+    .tabela-cartoes,
+    .tabela-cartoes tbody {
+        display: block;
+        background: transparent;
+    }
+
+    .tabela-cartoes thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .tabela-cartoes tbody tr {
+        display: grid;
+        gap: 0;
+        padding: 8px 14px;
+        margin-bottom: 12px;
+        border: 1px solid #dae5f1;
+        border-radius: 12px;
+        background: white;
+    }
+
+    .tabela-cartoes tbody td {
+        display: grid;
+        grid-template-columns: minmax(90px, 2fr) minmax(0, 3fr);
+        gap: 10px;
+        min-width: 0;
+        width: auto;
+        padding: 8px 0;
+        border-bottom: 1px solid #eef2f7;
+        overflow-wrap: anywhere;
+    }
+
+    .tabela-cartoes tbody td::before {
+        content: attr(data-rotulo);
+        color: #304963;
+        font-size: .84rem;
+        font-weight: 600;
+    }
+
+    .tabela-cartoes tbody td:last-child {
+        border-bottom: 0;
+    }
+
+    .tabela-cartoes tbody .celula-ampla {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .usuarios .acoes-conta {
+        min-width: 0;
+    }
+
+    .usuarios .acoes-conta summary {
+        padding: 10px 0;
+    }
 }

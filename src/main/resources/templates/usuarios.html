@@ -8,23 +8,7 @@
 </head>
 <body>
 <div class="dashboard usuarios">
-    <aside class="sidebar">
-        <div class="logo-area">
-            <img src="/images/logo.png" alt="">
-            <h2>Opcenter</h2>
-        </div>
-        <nav class="menu" aria-label="Menu principal">
-            <a href="/">Home</a>
-            <a href="/producao">Atualização lotes</a>
-            <a href="/historico">Lotes atualizados</a>
-            <a href="/relatorios">Indicadores</a>
-            <a href="/administracao">Importação Opcenter</a>
-            <a href="/usuarios" class="active" aria-current="page">Usuários</a>
-            <form method="post" th:action="@{/logout}">
-                <button type="submit" class="menu-sair">Sair</button>
-            </form>
-        </nav>
-    </aside>
+    <aside th:replace="~{fragmentos/menu :: menu('usuarios')}"></aside>
     <main class="main-content">
         <header>
             <h1>Usuários</h1>
@@ -55,15 +39,15 @@
         </section>
         <section class="production-card painel-tabela">
             <h2>Contas cadastradas</h2>
-            <table>
+            <table class="tabela-cartoes">
                 <thead><tr><th>Usuário</th><th>Nome</th><th>Perfil</th><th>Situação</th><th>Ações</th></tr></thead>
                 <tbody>
                 <tr th:each="conta : ${contas}">
-                    <td th:text="${conta.login}"></td>
-                    <td th:text="${conta.nome}"></td>
-                    <td th:text="${conta.administrador ? 'Administrador' : 'Usuário'}"></td>
-                    <td th:text="${conta.excluido ? 'Excluída' : 'Ativa'}"></td>
-                    <td>
+                    <td data-rotulo="Usuário" th:text="${conta.login}"></td>
+                    <td data-rotulo="Nome" th:text="${conta.nome}"></td>
+                    <td data-rotulo="Perfil" th:text="${conta.administrador ? 'Administrador' : 'Usuário'}"></td>
+                    <td data-rotulo="Situação" th:text="${conta.excluido ? 'Excluída' : 'Ativa'}"></td>
+                    <td data-rotulo="Ações" class="celula-ampla">
                         <div class="acoes-conta" th:if="${!conta.administrador and !conta.excluido}">
                             <details>
                                 <summary>Redefinir senha</summary>
@@ -108,14 +92,14 @@
                 <button type="submit" class="btn-primary">Filtrar</button>
             </form>
             <p th:unless="${eventos.hasContent()}">Nenhuma atividade neste recorte.</p>
-            <table th:if="${eventos.hasContent()}">
+            <table class="tabela-cartoes" th:if="${eventos.hasContent()}">
                 <thead><tr><th>Data e hora (Brasília)</th><th>Usuário</th><th>Ação</th><th>Referência</th></tr></thead>
                 <tbody>
                 <tr th:each="evento : ${eventos.content}">
-                    <td th:text="${#temporals.format(evento.instante.atZone(zonaAuditoria), 'dd/MM/yyyy HH:mm:ss')}"></td>
-                    <td th:text="${evento.usuario}"></td>
-                    <td th:text="${evento.acao}"></td>
-                    <td th:text="${evento.referencia}"></td>
+                    <td data-rotulo="Data e hora" th:text="${#temporals.format(evento.instante.atZone(zonaAuditoria), 'dd/MM/yyyy HH:mm:ss')}"></td>
+                    <td data-rotulo="Usuário" th:text="${evento.usuario}"></td>
+                    <td data-rotulo="Ação" th:text="${evento.acao}"></td>
+                    <td data-rotulo="Referência" th:text="${evento.referencia}"></td>
                 </tr>
                 </tbody>
             </table>

@@ -3,6 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Importar base do Opcenter - OPCENTER TEUTO</title>
     <link rel="stylesheet" href="/css/dashboard.css">
 </head>
@@ -12,31 +13,7 @@
 <div class="dashboard">
 
     <!-- BARRA LATERAL -->
-    <aside class="sidebar">
-
-        <div class="logo-area">
-            <img src="/images/logo.png"
-                 alt="OPCENTER TEUTO"
-                 class="sidebar-logo">
-
-            <h2>Opcenter</h2>
-        </div>
-
-        <nav class="menu">
-            <a href="/">Home</a>
-            <a th:if="false" href="/logbook">Logbook</a>
-            <a href="/producao">Atualização lotes</a>
-            <a th:if="false" href="/equipamento">Equipamentos</a>
-            <a href="/historico">Lotes atualizados</a>
-            <a href="/relatorios">Indicadores</a>
-            <a href="/administracao" class="active">Importação Opcenter</a>
-            <a th:if="${administrador}" href="/usuarios">Usuários</a>
-            <form method="post" th:action="@{/logout}">
-                <button type="submit" class="menu-sair">Sair</button>
-            </form>
-        </nav>
-
-    </aside>
+    <aside th:replace="~{fragmentos/menu :: menu('administracao')}"></aside>
 
 
     <!-- CONTEÚDO PRINCIPAL -->

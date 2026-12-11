@@ -3,6 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Lotes atualizados - Controle de Lotes Opcenter</title>
 
     <link rel="stylesheet" href="/css/dashboard.css">
@@ -241,6 +242,76 @@
             font-weight: 600;
         }
 
+        .history-toolbar {
+            flex-wrap: wrap;
+            align-items: end;
+            justify-content: flex-start;
+            gap: 10px;
+            margin: 16px 0;
+        }
+
+        .history-toolbar label {
+            display: block;
+            color: #183153;
+            font-weight: 600;
+        }
+
+        .history-status {
+            min-width: min(220px, 100%);
+        }
+
+        .history-toolbar select,
+        .history-toolbar button {
+            min-height: 44px;
+            margin-top: 4px;
+            font-size: 1rem;
+        }
+
+        .history-filtros-adicionais {
+            flex-basis: 100%;
+        }
+
+        .history-filtros-adicionais summary {
+            padding-block: 10px;
+            color: #164c87;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .history-filtros-grade {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+            gap: 10px;
+        }
+
+        .history-sem-registros {
+            margin-bottom: 12px;
+            color: #456078;
+        }
+
+        .history-table tbody tr[hidden] {
+            display: none;
+        }
+
+        @media (max-width: 700px) {
+            .history-status, .history-toolbar button {
+                width: 100%;
+            }
+
+            .history-table {
+                background: transparent;
+            }
+
+            .history-table .supervisor-column {
+                min-width: 0;
+                width: auto;
+            }
+
+            .history-table .supervisor-save-button {
+                align-self: stretch;
+                width: 100%;
+            }
+        }
     </style>
 
 </head>
@@ -254,28 +325,7 @@
          MENU LATERAL
     ========================================== -->
 
-    <aside class="sidebar">
-
-        <div class="logo-area">
-            <img src="/images/logo.png" alt="Logo">
-            <h2>Opcenter</h2>
-        </div>
-
-        <nav class="menu">
-            <a href="/">Home</a>
-            <a th:if="false" href="/logbook">Logbook</a>
-            <a href="/producao">Atualização lotes</a>
-            <a th:if="false" href="/equipamentos">Equipamentos</a>
-            <a href="/historico" class="active" aria-current="page">Lotes atualizados</a>
-            <a href="/relatorios">Indicadores</a>
-            <a href="/administracao">Importação Opcenter</a>
-            <a th:if="${administrador}" href="/usuarios">Usuários</a>
-            <form method="post" th:action="@{/logout}">
-                <button type="submit" class="menu-sair">Sair</button>
-            </form>
-        </nav>
-
-    </aside>
+    <aside th:replace="~{fragmentos/menu :: menu('historico')}"></aside>
 
 
     <!-- =========================================
@@ -312,19 +362,60 @@
              BOTÃO LIMPAR FILTROS
         ====================================== -->
 
-        <div class="history-toolbar">
-
-            <button
-                    type="button"
-                    class="clear-filters"
-                    onclick="limparFiltros()">
-
-                Limpar filtros
-
-            </button>
-
+        <div class="history-toolbar" th:if="${!#lists.isEmpty(registros)}">
+            <label for="filtroStatus" class="history-status">Status do processo
+                <select class="filter-select" id="filtroStatus" data-column="5">
+                    <option value="">Todos</option>
+                </select>
+            </label>
+            <button type="button" class="clear-filters" onclick="limparFiltros()">Limpar filtros</button>
+            <details class="history-filtros-adicionais">
+                <summary>Outros filtros</summary>
+                <div class="history-filtros-grade">
+                        <label>Data e hora
+                            <select class="filter-select" data-column="0">
+                                <option value="">Todos</option>
+                            </select>
+                        </label>
+                        <label>OP
+                            <select class="filter-select" data-column="1">
+                                <option value="">Todos</option>
+                            </select>
+                        </label>
+                        <label>Produto
+                            <select class="filter-select" data-column="2">
+                                <option value="">Todos</option>
+                            </select>
+                        </label>
+                        <label>Lote
+                            <select class="filter-select" data-column="3">
+                                <option value="">Todos</option>
+                            </select>
+                        </label>
+                        <label>Etapa
+                            <select class="filter-select" data-column="4">
+                                <option value="">Todos</option>
+                            </select>
+                        </label>
+                        <label>Desvios
+                            <select class="filter-select" data-column="6">
+                                <option value="">Todos</option>
+                            </select>
+                        </label>
+                        <label>Operador
+                            <select class="filter-select" data-column="7">
+                                <option value="">Todos</option>
+                            </select>
+                        </label>
+                        <label>Observação
+                            <select class="filter-select" data-column="8">
+                                <option value="">Todos</option>
+                            </select>
+                        </label>
+                </div>
+            </details>
         </div>
-
+        <p id="filtroSemRegistros" class="history-sem-registros" role="status" hidden>Nenhum registro corresponde aos filtros.</p>
 
         <!-- =====================================
              SEM REGISTROS
@@ -346,7 +437,7 @@
                 th:if="${!#lists.isEmpty(registros)}">
 
             <table
-                    class="history-table"
+                    class="history-table tabela-cartoes"
                     id="historicoTabela">
 
                 <thead>
@@ -355,118 +446,46 @@
 
                     <th>
                         Data / Hora
-
-                        <select
-                                class="filter-select"
-                                data-column="0">
-
-                            <option value="">Todos</option>
-
-                        </select>
                     </th>
 
 
                     <th>
                         OP
-
-                        <select
-                                class="filter-select"
-                                data-column="1">
-
-                            <option value="">Todas</option>
-
-                        </select>
                     </th>
 
 
                     <th>
                         Produto
-
-                        <select
-                                class="filter-select"
-                                data-column="2">
-
-                            <option value="">Todos</option>
-
-                        </select>
                     </th>
 
 
                     <th>
                         Lote
-
-                        <select
-                                class="filter-select"
-                                data-column="3">
-
-                            <option value="">Todos</option>
-
-                        </select>
                     </th>
 
 
                     <th>
                         Etapa
-
-                        <select
-                                class="filter-select"
-                                data-column="4">
-
-                            <option value="">Todas</option>
-
-                        </select>
                     </th>
 
 
                     <th>
                         Status
-
-                        <select
-                                class="filter-select"
-                                data-column="5" aria-label="Filtrar por status do processo">
-
-                            <option value="">Todos</option>
-
-                        </select>
                     </th>
 
 
                     <th>
                         Desvios
-
-                        <select
-                                class="filter-select"
-                                data-column="6">
-
-                            <option value="">Todos</option>
-
-                        </select>
                     </th>
 
 
                     <th>
                         Operador
-
-                        <select
-                                class="filter-select"
-                                data-column="7">
-
-                            <option value="">Todos</option>
-
-                        </select>
                     </th>
 
 
                     <th>
                         Observação / Motivo
-
-                        <select
-                                class="filter-select"
-                                data-column="8">
-
-                            <option value="">Todas</option>
-
-                        </select>
                     </th>
 
 
@@ -488,7 +507,7 @@
 
                     <!-- DATA / HORA -->
 
-                    <td
+                    <td data-rotulo="Data e hora"
                             th:text="${#temporals.format(
                                 registro.dataHoraRegistro,
                                 'dd/MM/yyyy HH:mm'
@@ -501,7 +520,7 @@
 
                     <!-- OP -->
 
-                    <td
+                    <td data-rotulo="OP"
                             th:text="${registro.ordemProducao.numeroOp}">
 
                         OP
@@ -511,7 +530,7 @@
 
                     <!-- PRODUTO -->
 
-                    <td
+                    <td data-rotulo="Produto"
                             th:text="${registro.ordemProducao.descricaoProduto}">
 
                         Produto
@@ -521,7 +540,7 @@
 
                     <!-- LOTE -->
 
-                    <td
+                    <td data-rotulo="Lote"
                             th:text="${registro.ordemProducao.lote}">
 
                         Lote
@@ -531,7 +550,7 @@
 
                     <!-- ETAPA -->
 
-                    <td
+                    <td data-rotulo="Etapa"
                             th:text="${registro.etapa}">
 
                         Etapa
@@ -541,7 +560,7 @@
 
                     <!-- STATUS -->
 
-                    <td
+                    <td data-rotulo="Status"
                             th:text="${registro.statusProcesso}"
 
                             th:classappend="
@@ -556,7 +575,7 @@
 
                     <!-- DESVIOS -->
 
-                    <td
+                    <td data-rotulo="Desvios"
                             th:text="${registro.quantidadeDesvios}">
 
                         0
@@ -566,7 +585,7 @@
 
                     <!-- OPERADOR -->
 
-                    <td
+                    <td data-rotulo="Operador"
                             th:text="${registro.operador}">
 
                         Operador
@@ -576,7 +595,7 @@
 
                     <!-- OBSERVAÇÃO / MOTIVO -->
 
-                    <td
+                    <td data-rotulo="Observação"
                             th:text="${registro.observacao}">
 
                         Observação
@@ -588,7 +607,7 @@
                          JUSTIFICATIVA DO SUPERVISOR
                     ====================================== -->
 
-                    <td class="supervisor-column">
+                    <td data-rotulo="Justificativa" class="celula-ampla supervisor-column">
 
 
                         <!-- =================================
@@ -793,7 +812,7 @@
                 tabela.querySelectorAll("tbody tr");
 
             const filtros =
-                tabela.querySelectorAll(".filter-select");
+                document.querySelectorAll(".history-toolbar .filter-select");
 
 
             filtros.forEach(function (filtro) {
@@ -871,9 +890,10 @@
             tabela.querySelectorAll("tbody tr");
 
         const filtros =
-            tabela.querySelectorAll(".filter-select");
+            document.querySelectorAll(".history-toolbar .filter-select");
 
 
+        let visiveis = 0;
         linhas.forEach(function (linha) {
 
             let mostrar =
@@ -911,10 +931,11 @@
             });
 
 
-            linha.style.display =
-                mostrar ? "" : "none";
+            linha.hidden = !mostrar;
+            visiveis += Number(mostrar);
 
         });
+        document.getElementById("filtroSemRegistros").hidden = visiveis > 0;
 
     }
 

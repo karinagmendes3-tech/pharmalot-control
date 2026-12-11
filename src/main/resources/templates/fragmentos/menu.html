@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<body>
+<aside class="sidebar" th:fragment="menu(ativa)">
+    <div class="sidebar-cabecalho">
+        <div class="logo-area">
+            <img src="/images/logo-teuto.png" alt="Teuto" width="1396" height="484">
+            <h2>Opcenter</h2>
+        </div>
+        <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="menu-principal" hidden>
+            Menu
+        </button>
+    </div>
+    <nav id="menu-principal" class="menu" aria-label="Menu principal">
+        <a href="/" th:classappend="${ativa == 'home' ? 'active' : null}"
+           th:attr="aria-current=${ativa == 'home' ? 'page' : null}">Home</a>
+        <a href="/producao" th:classappend="${ativa == 'producao' ? 'active' : null}"
+           th:attr="aria-current=${ativa == 'producao' ? 'page' : null}">Atualização lotes</a>
+        <a href="/historico" th:classappend="${ativa == 'historico' ? 'active' : null}"
+           th:attr="aria-current=${ativa == 'historico' ? 'page' : null}">Lotes atualizados</a>
+        <a href="/relatorios" th:classappend="${ativa == 'relatorios' ? 'active' : null}"
+           th:attr="aria-current=${ativa == 'relatorios' ? 'page' : null}">Indicadores</a>
+        <a href="/administracao" th:classappend="${ativa == 'administracao' ? 'active' : null}"
+           th:attr="aria-current=${ativa == 'administracao' ? 'page' : null}">Importação Opcenter</a>
+        <a th:if="${administrador}" href="/usuarios" th:classappend="${ativa == 'usuarios' ? 'active' : null}"
+           th:attr="aria-current=${ativa == 'usuarios' ? 'page' : null}">Usuários</a>
+        <form method="post" th:action="@{/logout}">
+            <button type="submit" class="menu-sair">Sair</button>
+        </form>
+    </nav>
+    <script>
+        (() => {
+            const barra = document.currentScript.closest('.sidebar');
+            const botao = barra.querySelector('.menu-toggle');
+            const alternar = aberto => {
+                botao.setAttribute('aria-expanded', String(aberto));
+                barra.classList.toggle('menu-recolhido', !aberto);
+            };
+            alternar(false);
+            botao.hidden = false;
+            botao.addEventListener('click', () => alternar(botao.getAttribute('aria-expanded') === 'false'));
+            barra.addEventListener('keydown', evento => {
+                if (evento.key === 'Escape' && botao.getAttribute('aria-expanded') === 'true') {
+                    alternar(false);
+                    botao.focus();
+                }
+            });
+        })();
+    </script>
+</aside>
+</body>
+</html>

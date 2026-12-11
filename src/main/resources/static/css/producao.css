@@ -1,233 +1,235 @@
-.content {
-    padding: 36px 40px;
-    background: #f4f6fb;
-    min-height: 100vh;
+.lotes {
+    max-width: 1220px;
+    color: #183153;
+    overflow-wrap: anywhere;
 }
 
-.page-header {
-    margin-bottom: 24px;
+.lotes .page-header h1 {
+    font-size: clamp(1.65rem, 4vw, 2.35rem);
 }
 
-.page-header h1 {
-    margin: 0;
-    color: #0d2b63;
-    font-size: 34px;
-    font-weight: 700;
+.lotes .page-header p {
+    color: #456078;
+    line-height: 1.5;
 }
 
-.page-header p {
-    margin-top: 6px;
-    color: #667085;
-    font-size: 16px;
-}
-
-.production-card {
-    background: #ffffff;
-    border-radius: 18px;
-    padding: 28px;
-    box-shadow: 0 8px 28px rgba(16, 24, 40, 0.08);
-    max-width: 1100px;
-}
-
-.card-header {
-    margin-bottom: 22px;
-}
-
-.card-header h2 {
-    margin: 0;
-    color: #123b7a;
-    font-size: 24px;
-}
-
-.card-header p {
-    margin-top: 6px;
-    color: #667085;
-    font-size: 15px;
-}
-
-.search-form {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 12px;
-    align-items: end;
-    margin-bottom: 28px;
-}
-
-.search-field {
-    width: 100%;
-}
-
-.form-grid {
-    display: grid;
-    grid-template-columns: 1fr 2.2fr 1fr;
-    gap: 18px 22px;
-    align-items: end;
-}
-
-.field {
-    display: flex;
-    flex-direction: column;
-}
-
-.field-wide {
-    grid-column: span 1;
-}
-
-.field-full {
-    grid-column: 1 / -1;
-}
-
-.field label {
-    margin-bottom: 6px;
-    color: #344054;
-    font-size: 14px;
-    font-weight: 600;
-}
-
-.field input,
-.field select,
-.field textarea {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 12px 14px;
-    border: 1px solid #d0d5dd;
-    border-radius: 10px;
-    background: #ffffff;
-    font-size: 15px;
-    color: #101828;
-}
-
-.field input:focus,
-.field select:focus,
-.field textarea:focus {
-    outline: none;
-    border-color: #2457b2;
-    box-shadow: 0 0 0 3px rgba(36, 87, 178, 0.12);
-}
-
-.field textarea {
-    resize: vertical;
-    min-height: 110px;
-}
-
-.section-divider {
-    height: 1px;
-    background: #eaecf0;
-    margin: 30px 0 24px;
-}
-
-.secondary-header {
-    grid-column: 1 / -1;
+.lotes-painel {
     margin-bottom: 18px;
+    padding: clamp(16px, 3vw, 28px);
+    border: 1px solid #dae5f1;
+    border-radius: 16px;
+    background: #fff;
 }
 
-.secondary-header h2 {
-    margin-bottom: 4px;
+.lotes-painel h2 {
+    color: #163b66;
+    font-size: 1.2rem;
 }
 
-.production-form {
-    display: block;
+.lotes-busca {
+    display: grid;
+    grid-template-columns: minmax(100px, .35fr) minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 12px;
+    margin-top: 16px;
 }
 
-.production-form .form-grid {
-    margin-bottom: 22px;
+.lotes-campo {
+    display: grid;
+    gap: 7px;
+    min-width: 0;
 }
 
-.btn-primary {
-    border: none;
-    border-radius: 10px;
-    padding: 12px 20px;
-    background: #0d47a1;
-    color: white;
-    font-size: 15px;
+.lotes-campo label {
+    font-size: .9rem;
     font-weight: 600;
+}
+
+.lotes-campo label span {
+    color: #456078;
+    font-weight: 400;
+}
+
+.lotes-campo :is(input, select, textarea) {
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    padding: 8px 11px;
+    border: 1px solid #a8bbcf;
+    border-radius: 8px;
+    background: #fbfdff;
+    color: #183153;
+    font-size: 1rem;
+}
+
+.lotes-campo textarea {
+    resize: vertical;
+}
+
+.lotes :is(input, select, textarea, button, summary, a):focus-visible {
+    outline: 2px solid #1e65bb;
+    outline-offset: 2px;
+}
+
+.lotes-botao {
+    min-height: 46px;
+    margin: 0;
+}
+
+.lotes-resultados ul,
+.lotes-etapas {
+    display: grid;
+    gap: 8px;
+    margin-top: 14px;
+    list-style: none;
+}
+
+.lotes-resultados li a {
+    position: relative;
+    display: grid;
+    gap: 4px;
+    padding: 12px 36px 12px 12px;
+    border: 1px solid #dae5f1;
+    border-radius: 9px;
+    color: #164c87;
+    text-decoration: none;
+}
+
+.lotes-resultados li a:hover {
+    background: #eef6ff;
+}
+
+.lotes-resultados li a span {
+    color: #456078;
+    font-size: .9rem;
+}
+
+.lotes-resultados li a .lotes-seta {
+    position: absolute;
+    top: 14px;
+    right: 12px;
+    font-size: 1.1rem;
+}
+
+.lotes-op {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.lotes-selo {
+    padding: 5px 9px;
+    border-radius: 6px;
+    color: #175b53;
+    background: #e8f5f2;
+    font-size: .82rem;
+    font-weight: 600;
+}
+
+.lotes-resumo {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+    padding: 12px;
+    border-radius: 8px;
+    background: #f0f5fb;
+}
+
+.lotes-resumo dt {
+    color: #446078;
+    font-size: .83rem;
+}
+
+.lotes-resumo dd {
+    margin-top: 4px;
+    font-weight: 600;
+}
+
+.lotes-detalhes {
+    margin-bottom: 14px;
+    padding: 0 12px;
+    border: 1px solid #dae5f1;
+    border-radius: 9px;
+}
+
+.lotes-detalhes summary {
+    min-height: 46px;
+    padding-block: 12px;
+    color: #164c87;
     cursor: pointer;
-    transition: 0.2s ease;
+    font-weight: 600;
 }
 
-.btn-primary:hover {
-    background: #08367d;
+.lotes-detalhes[open] {
+    padding-bottom: 12px;
 }
 
-.search-button {
-    min-width: 125px;
+.lotes-etapas li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 8px;
+    color: #456078;
+    font-size: .9rem;
 }
 
-.form-actions {
+.lotes-campos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.lotes-etapa-formulario {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(140px, .75fr);
+}
+
+.lotes-linha {
+    grid-column: 1 / -1;
+}
+
+.lotes-acoes {
     display: flex;
     justify-content: flex-end;
-    margin-top: 10px;
+    margin-top: 16px;
 }
 
-.save-button {
-    min-width: 220px;
+.lotes-aviso {
+    margin: 0 0 14px;
+    padding: 12px;
+    border-radius: 9px;
+    line-height: 1.45;
 }
 
-.alert-success {
-    max-width: 1100px;
-    margin-bottom: 20px;
-    padding: 14px 18px;
-    border-radius: 10px;
-    background: #ecfdf3;
-    border: 1px solid #abefc6;
-    color: #067647;
-    font-weight: 600;
+.lotes-sucesso {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    background: #e7f5ee;
+    color: #185839;
 }
 
-.alert-warning {
-    max-width: 1100px;
-    margin-bottom: 20px;
-    padding: 14px 18px;
-    border-radius: 10px;
-    background: #fffaeb;
-    border: 1px solid #fedf89;
-    color: #b54708;
-    font-weight: 600;
+.lotes-sucesso a {
+    color: #185839;
 }
 
-@media (max-width: 1000px) {
-
-    .form-grid {
-        grid-template-columns: 1fr 1fr;
-    }
-
-    .field-full {
-        grid-column: 1 / -1;
-    }
+.lotes-pendente {
+    margin-top: 8px;
+    background: #fff4de;
+    color: #71470c;
 }
 
-@media (max-width: 768px) {
-
-    .content {
-        padding: 22px 16px;
-    }
-
-    .production-card {
-        padding: 20px;
-    }
-
-    .search-form {
+@media (max-width: 700px) {
+    .lotes-busca,
+    .lotes-campos,
+    .lotes-resumo {
         grid-template-columns: 1fr;
     }
 
-    .search-button {
-        width: 100%;
-    }
-
-    .form-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .field-full,
-    .secondary-header {
-        grid-column: 1;
-    }
-
-    .form-actions {
-        justify-content: stretch;
-    }
-
-    .save-button {
+    .lotes-acoes .lotes-botao {
         width: 100%;
     }
 }

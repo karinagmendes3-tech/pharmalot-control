@@ -9,23 +9,7 @@
 </head>
 <body>
 <div class="dashboard relatorios">
-    <aside class="sidebar">
-        <div class="logo-area">
-            <img src="/images/logo.png" alt="">
-            <h2>Opcenter</h2>
-        </div>
-        <nav class="menu" aria-label="Menu principal">
-            <a href="/">Home</a>
-            <a href="/producao">Atualização lotes</a>
-            <a href="/historico">Lotes atualizados</a>
-            <a href="/relatorios" class="active" aria-current="page">Indicadores</a>
-            <a href="/administracao">Importação Opcenter</a>
-            <a th:if="${administrador}" href="/usuarios">Usuários</a>
-            <form method="post" th:action="@{/logout}">
-                <button type="submit" class="menu-sair">Sair</button>
-            </form>
-        </nav>
-    </aside>
+    <aside th:replace="~{fragmentos/menu :: menu('relatorios')}"></aside>
 
     <main class="main-content">
         <header>

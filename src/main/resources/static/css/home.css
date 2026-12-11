@@ -79,19 +79,3 @@
     outline: 2px solid #1248b3;
     outline-offset: 2px;
 }
-
-@media (max-width: 720px) {
-    .home {
-        flex-direction: column;
-    }
-
-    .home .sidebar {
-        width: 100%;
-        min-height: auto;
-    }
-
-    .home .menu {
-        flex-flow: row wrap;
-        align-items: center;
-    }
-}
