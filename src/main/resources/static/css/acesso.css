@@ -1,0 +1,181 @@
+@import url("fonts/inter.css");
+
+* {
+    box-sizing: border-box;
+}
+
+.acesso {
+    display: grid;
+    min-height: 100vh;
+    min-height: 100svh;
+    margin: 0;
+    padding: clamp(16px, 4vw, 48px);
+    place-items: center;
+    background: linear-gradient(145deg, #edf4fb, #f7f9fc 64%);
+    color: #152c48;
+    font-family: var(--site-font);
+}
+
+.acesso-layout {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    width: min(100%, 1060px);
+    min-width: 0;
+    min-height: 510px;
+    overflow: hidden;
+    border: 1px solid #d7e3f0;
+    border-radius: 24px;
+    background: #fff;
+    box-shadow: 0 24px 60px #13355713;
+}
+
+.acesso-marcas {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: 28px;
+    padding: clamp(24px, 5vw, 64px);
+    background: radial-gradient(ellipse at 0 0, #e4f1fb, transparent 85%), #f3f8fc;
+    border-right: 1px solid #dfebf5;
+    border-top: 5px solid #0b6995;
+}
+
+.acesso-projeto {
+    align-self: center;
+}
+
+.marca-etop,
+.marca-teuto {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+.marca-etop {
+    width: min(100%, 425px);
+}
+
+.acesso-projeto p {
+    margin: 23px 0 0;
+    color: #36536f;
+    font-size: 1.02rem;
+    font-weight: 600;
+}
+
+.acesso-empresa {
+    padding-top: 20px;
+    border-top: 1px solid #cedfeb;
+}
+
+.marca-teuto {
+    width: min(100%, 205px);
+}
+
+.acesso-conta {
+    display: grid;
+    align-items: center;
+    padding: clamp(24px, 5vw, 64px);
+}
+
+.acesso-formulario {
+    width: min(100%, 360px);
+    margin-inline: auto;
+}
+
+.acesso-formulario h1 {
+    margin: 0;
+    font-size: clamp(1.8rem, 4vw, 2.4rem);
+    line-height: 1.1;
+    letter-spacing: -.035em;
+}
+
+.acesso-formulario header p {
+    margin: 12px 0 28px;
+    color: #4b6179;
+}
+
+.acesso-formulario form {
+    display: grid;
+    gap: 8px;
+}
+
+.acesso-formulario label {
+    font-size: .92rem;
+    font-weight: 600;
+}
+
+.acesso-formulario input,
+.acesso-formulario button {
+    min-width: 0;
+    min-height: 48px;
+    border-radius: 10px;
+    font: inherit;
+}
+
+.acesso-formulario input {
+    width: 100%;
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    border: 1px solid #a7b8ca;
+    background: #fbfcfe;
+    color: inherit;
+}
+
+.acesso-formulario button {
+    margin-top: 6px;
+    border: 0;
+    background: #075b86;
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.acesso-formulario button:hover {
+    background: #064b70;
+}
+
+.acesso-formulario :is(input, button):focus-visible {
+    outline: 3px solid #2893c7;
+    outline-offset: 2px;
+}
+
+.acesso-mensagem {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #eaf5ff;
+    color: #18446a;
+    font-size: .9rem;
+}
+
+.acesso-mensagem.erro {
+    background: #fff0f1;
+    color: #902535;
+}
+
+@media (max-width: 700px) {
+    .acesso-layout {
+        grid-template-columns: 1fr;
+        min-height: 0;
+    }
+
+    .acesso-marcas {
+        gap: 15px;
+        border-right: 0;
+        border-bottom: 1px solid #dfebf5;
+    }
+
+    .marca-etop {
+        width: min(100%, 320px);
+    }
+
+    .marca-teuto {
+        width: min(100%, 155px);
+    }
+
+    .acesso-empresa {
+        padding-top: 14px;
+    }
+
+    .acesso-projeto p {
+        margin-top: 12px;
+    }
+}

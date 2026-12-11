@@ -1,10 +1,12 @@
+@import url("fonts/inter.css");
+
 * {
     box-sizing: border-box;
 }
 
 body {
     margin: 0;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--site-font);
     min-height: 100vh;
     background: #f6f8fc;
 }
@@ -210,4 +212,9 @@ button:hover {
     .logo {
         width: 125px;
     }
+}
+
+input,
+button {
+    font-family: inherit;
 }

@@ -1,0 +1,11 @@
+@font-face {
+    font-family: Inter;
+    src: url("inter-latin.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+}
+
+:root {
+    --site-font: Inter, "Segoe UI", system-ui, sans-serif;
+}

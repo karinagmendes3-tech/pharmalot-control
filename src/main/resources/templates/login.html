@@ -2,42 +2,47 @@
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title>CONTROLE DE LOTES OPCENTER</title>
-    <link rel="stylesheet" href="/css/login.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Entrar | eTOP · Teuto</title>
+    <link rel="stylesheet" href="/css/acesso.css">
 </head>
-<body>
-<div class="login-container">
-
-    <div class="login-panel">
-        <div class="left-content">
-            <div class="quote">“</div>
-            <h2>Precisão, controle<br>e excelência<br><span>operacional.</span></h2>
-            <div class="line"></div>
-            <p>Tecnologia que<br>transforma resultados.</p>
+<body class="acesso">
+<main class="acesso-layout">
+    <section class="acesso-marcas" aria-label="Projeto e empresa">
+        <div class="acesso-projeto">
+            <img class="marca-etop" src="/images/logo-etop.png" alt="eTOP — Teuto Operação Sem Papel"
+                 width="1544" height="284">
+            <p>Controle de lotes Opcenter</p>
         </div>
-    </div>
+        <div class="acesso-empresa">
+            <img class="marca-teuto" src="/images/logo-teuto.png" alt="Teuto — Se é Teuto, é de confiança"
+                 width="1396" height="484">
+        </div>
+    </section>
 
-    <div class="login-area">
-        <div class="login-card">
-            <img src="/images/logo.png" alt="Logo" class="logo">
+    <section class="acesso-conta" aria-labelledby="acesso-titulo">
+        <div class="acesso-formulario">
+            <header>
+                <h1 id="acesso-titulo">Entrar</h1>
+                <p>Acesse com seu usuário e senha.</p>
+            </header>
 
-            <h3>Bem-vindo de volta!</h3>
-            <p class="subtitle">Acesse sua conta para continuar.</p>
+            <p class="acesso-mensagem erro" th:if="${param.error}" role="alert">Usuário ou senha inválidos.</p>
+            <p class="acesso-mensagem" th:if="${param.logout}" role="status">Você saiu do sistema.</p>
+            <p class="acesso-mensagem" th:if="${param.senhaAlterada}" role="status">Senha alterada. Entre novamente com a nova senha.</p>
+            <p class="acesso-mensagem" th:if="${param.sessaoEncerrada}" role="status">Sua sessão foi encerrada. Entre novamente.</p>
 
-            <p th:if="${param.error}" role="alert">Usuário ou senha inválidos.</p>
-            <p th:if="${param.logout}">Você saiu do sistema.</p>
-            <p th:if="${param.senhaAlterada}" role="status">Senha alterada. Entre novamente com a nova senha.</p>
-            <p th:if="${param.sessaoEncerrada}" role="status">Sua sessão foi encerrada. Entre novamente.</p>
             <form method="post" th:action="@{/login}">
-                <input type="text" name="username" placeholder="Usuário" required>
-                <input type="password" name="password" placeholder="Senha" required>
+                <label for="usuario-acesso">Usuário</label>
+                <input id="usuario-acesso" name="username" type="text" autocomplete="username" required>
+
+                <label for="senha-acesso">Senha</label>
+                <input id="senha-acesso" name="password" type="password" autocomplete="current-password" required>
+
                 <button type="submit">Entrar</button>
             </form>
         </div>
-
-        <p class="footer">© 2026 OPCENTER TEUTO. Todos os direitos reservados.</p>
-    </div>
-
-</div>
+    </section>
+</main>
 </body>
 </html>
