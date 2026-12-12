@@ -4,6 +4,7 @@ import com.pharmalot.pharmalotcontrol.model.OpBase;
 import com.pharmalot.pharmalotcontrol.repository.OpBaseRepository;
 import com.pharmalot.pharmalotcontrol.repository.OpcenterEtapaRepository;
 import com.pharmalot.pharmalotcontrol.repository.HistoricoProducaoRepository;
+import com.pharmalot.pharmalotcontrol.repository.ImplantacaoSemanalRepository;
 import com.pharmalot.pharmalotcontrol.service.IndicadoresProjetoService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
@@ -24,13 +25,16 @@ public class RelatoriosController {
     private final OpcenterEtapaRepository etapas;
     private final HistoricoProducaoRepository historico;
     private final IndicadoresProjetoService projeto;
+    private final ImplantacaoSemanalRepository implantacao;
 
     public RelatoriosController(OpBaseRepository ordens, OpcenterEtapaRepository etapas,
-                                HistoricoProducaoRepository historico, IndicadoresProjetoService projeto) {
+                                HistoricoProducaoRepository historico, IndicadoresProjetoService projeto,
+                                ImplantacaoSemanalRepository implantacao) {
         this.ordens = ordens;
         this.etapas = etapas;
         this.historico = historico;
         this.projeto = projeto;
+        this.implantacao = implantacao;
     }
 
     @GetMapping("/relatorios")
@@ -135,6 +139,7 @@ public class RelatoriosController {
                 Grafico.barras("Subprocessos e causas", resumoProjeto.causas()),
                 Grafico.barras("Lotes por máquina informada", resumoProjeto.maquinas())
         ));
+        model.addAttribute("implantacaoSemanal", implantacao.findAllByOrderBySemanaAsc());
         return "relatorios";
     }
 

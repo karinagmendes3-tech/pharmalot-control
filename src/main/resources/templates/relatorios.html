@@ -19,6 +19,7 @@
 
         <p th:if="${ultimaImportacao != null}"
            th:text="|Última importação: ${#temporals.format(ultimaImportacao, 'dd/MM/yyyy HH:mm')}|"></p>
+        <p class="report-atalho"><a href="#implantacao-semanal">Ver quadro semanal Opcenter × Papel</a></p>
         <form class="report-panel report-filters" method="get" th:action="@{/relatorios}">
             <label for="tipoLote">Tipo de lote
                 <select id="tipoLote" name="tipoLote">
@@ -115,6 +116,38 @@
             Produtos sem descrição ficam sem classificação. O mesmo lote pode aparecer em semanas diferentes,
             e uma OP pode aparecer em várias etapas.
             Os abandonos e as justificativas vêm da aba <a href="/historico">Lotes atualizados</a>.</p>
+        <section class="report-panel report-implantacao" id="implantacao-semanal" aria-labelledby="implantacao-titulo">
+            <h2 id="implantacao-titulo">Implantação semanal · Opcenter × Papel</h2>
+            <p>Consolidado de acondicionamento da aba <strong>BD 2</strong>, independente dos filtros acima.</p>
+            <p th:if="${implantacaoSemanal.isEmpty()}">
+                Para preencher a tabela, importe o arquivo de acompanhamento que contém a aba BD 2.
+                <a href="/administracao">Abrir importação</a>
+            </p>
+            <div class="report-implantacao-tabela" th:unless="${implantacaoSemanal.isEmpty()}">
+                <table class="tabela-cartoes" aria-labelledby="implantacao-titulo">
+                    <thead>
+                        <tr>
+                            <th scope="col">Semana</th>
+                            <th scope="col">Máquinas implementadas</th>
+                            <th scope="col">Opcenter</th>
+                            <th scope="col">Papel</th>
+                            <th scope="col">Total geral</th>
+                            <th scope="col">% de máquinas implementadas</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="linha : ${implantacaoSemanal}">
+                            <td data-rotulo="Semana" th:text="|${linha.semana}ª Semana|"></td>
+                            <td data-rotulo="Máquinas implementadas" th:text="${linha.maquinasImplementadas}"></td>
+                            <td data-rotulo="Opcenter" th:text="${linha.opcenter}"></td>
+                            <td data-rotulo="Papel" th:text="${linha.papel}"></td>
+                            <td data-rotulo="Total geral" th:text="${linha.total}"></td>
+                            <td data-rotulo="% de máquinas implementadas" th:text="|${linha.percentualMaquinas}%|"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
     </main>
 </div>
 </body>

@@ -50,8 +50,10 @@ public class AdministracaoController {
                                     Principal principal, RedirectAttributes mensagens) {
         try {
             var resultado = infoTeuto.importar(arquivo, principal.getName());
-            mensagens.addFlashAttribute("sucesso", "InfoTeuto: %d OPs, %d avaliações e %d linhas sem OP, lote ou data."
-                    .formatted(resultado.ops(), resultado.avaliacoes(), resultado.ignoradas()));
+            mensagens.addFlashAttribute("sucesso",
+                    "InfoTeuto: %d OPs, %d avaliações e %d linhas sem OP, lote ou data. Semanas de implantação importadas: %d."
+                            .formatted(resultado.ops(), resultado.avaliacoes(), resultado.ignoradas(),
+                                    resultado.semanasImplantacao()));
         } catch (IOException | IllegalArgumentException e) {
             mensagens.addFlashAttribute("erro", "Não foi possível importar o InfoTeuto: " + e.getMessage());
         } catch (org.springframework.dao.DataAccessException | org.springframework.transaction.TransactionException e) {
