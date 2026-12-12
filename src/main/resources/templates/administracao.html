@@ -63,12 +63,12 @@
 
         <section class="production-card" aria-labelledby="infoteuto-titulo">
             <h2 id="infoteuto-titulo">Produção real · InfoTeuto</h2>
-            <p>Envie o arquivo de acompanhamento com a aba OP. A data de produção vem da coluna E.
-                As abas Relação de Lotes produzidos e BD 2 são opcionais e alimentam as avaliações e a tabela de implantação semanal.</p>
+            <p>Envie a exportação do InfoTeuto (.xlsx), como BASE INFOTEUTO.xlsx. O sistema reconhece
+                a coluna Data e usa Ref como número da OP. Também aceita a planilha de acompanhamento com a aba OP.</p>
             <form th:action="@{/administracao/infoteuto}" method="post"
                   enctype="multipart/form-data" class="import-form">
                 <div class="form-group">
-                    <label for="arquivoInfoTeuto">Planilha de acompanhamento (.xlsx)</label>
+                    <label for="arquivoInfoTeuto">Exportação InfoTeuto (.xlsx)</label>
                     <input type="file" id="arquivoInfoTeuto" name="arquivoInfoTeuto" accept=".xlsx" required>
                 </div>
                 <button type="submit" class="btn-primary">Importar InfoTeuto</button>

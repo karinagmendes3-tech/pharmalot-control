@@ -45,13 +45,14 @@ public class ImportacaoInfoTeutoService {
         var ordens = new LinkedHashMap<String, ProducaoInfoTeuto>();
         var avaliacoes = new LinkedHashMap<String, Avaliacao>();
         var semanas = new LinkedHashMap<Integer, ImplantacaoSemanal>();
-        var contagem = new Contagem();
-        var lidas = LeitorXlsx.ler(arquivo, Map.of(
-                ABA_OP, new LeitorXlsx.Folha(9, linha -> lerOrdem(linha, ordens, contagem)),
+        var leitura = new LeituraOrdem();
+        var folhaOp = new LeitorXlsx.Folha(9, linha -> lerOrdem(linha, ordens, leitura));
+        LeitorXlsx.ler(arquivo, Map.of(
+                ABA_OP, folhaOp,
                 ABA_AVALIACAO, new LeitorXlsx.Folha(17, linha -> lerAvaliacao(linha, avaliacoes)),
-                ABA_IMPLANTACAO, new LeitorXlsx.Folha(20, linha -> lerImplantacao(linha, semanas))));
-        if (!lidas.contains(ABA_OP) || ordens.isEmpty()) {
-            throw new IllegalArgumentException("A aba OP não contém ordens válidas do InfoTeuto.");
+                ABA_IMPLANTACAO, new LeitorXlsx.Folha(20, linha -> lerImplantacao(linha, semanas))), folhaOp);
+        if (ordens.isEmpty()) {
+            throw new IllegalArgumentException("Envie a exportação do InfoTeuto com uma aba única ou com a aba OP.");
         }
 
         var anteriores = new LinkedHashMap<String, ProducaoInfoTeuto>();
@@ -73,28 +74,32 @@ public class ImportacaoInfoTeutoService {
         }
         auditoria.registrar(usuario, "InfoTeuto importado", "%d OPs · %d avaliações · %d semanas de implantação"
                 .formatted(ordens.size(), avaliadas, semanas.size()));
-        return new Resultado(ordens.size(), avaliadas, contagem.ignoradas, semanas.size());
+        return new Resultado(ordens.size(), avaliadas, leitura.ignoradas, semanas.size());
     }
 
     private static void lerOrdem(LeitorXlsx.LinhaExcel linha, Map<String, ProducaoInfoTeuto> ordens,
-                                 Contagem contagem) {
+                                 LeituraOrdem leitura) {
         if (linha.numero() == 1) {
-            validar(linha, ABA_OP, Map.of(1, "Item", 2, "Descrição", 3, "Lote", 4, "Data", 8, "Ref"));
+            leitura.inicio = "Item".equalsIgnoreCase(linha.texto(0)) ? 0 : 1;
+            int inicio = leitura.inicio;
+            validar(linha, "exportação do InfoTeuto", Map.of(inicio, "Item", inicio + 1, "Descrição",
+                    inicio + 2, "Lote", inicio + 3, "Data", inicio + 7, "Ref"));
             return;
         }
-        String codigo = linha.texto(1);
-        String lote = linha.texto(3);
-        String data = linha.texto(4);
+        int inicio = leitura.inicio;
+        String codigo = linha.texto(inicio);
+        String lote = linha.texto(inicio + 2);
+        String data = linha.texto(inicio + 3);
         if (codigo.isEmpty() && lote.isEmpty() && data.isEmpty()) {
             return;
         }
-        String op = chave(linha.texto(8));
+        String op = chave(linha.texto(inicio + 7));
         if (op.isBlank() || lote.isBlank() || data.isBlank()) {
-            contagem.ignoradas++;
+            leitura.ignoradas++;
             return;
         }
-        LocalDate dia = dataReal(data, linha.numero());
-        var novo = new ProducaoInfoTeuto(op, codigo, linha.texto(2), lote, dia);
+        LocalDate dia = dataReal(data, linha.numero(), inicio + 3);
+        var novo = new ProducaoInfoTeuto(op, codigo, linha.texto(inicio + 1), lote, dia);
         ordens.merge(op, novo, (anterior, atual) -> {
             if (!anterior.getLote().equalsIgnoreCase(atual.getLote())) {
                 throw new IllegalArgumentException("A OP " + op + " tem mais de um lote na aba OP.");
@@ -174,12 +179,12 @@ public class ImportacaoInfoTeutoService {
         }
     }
 
-    private static LocalDate dataReal(String valor, int linha) {
+    private static LocalDate dataReal(String valor, int linha, int coluna) {
         try {
             return valor.contains("T") ? LocalDateTime.parse(valor).toLocalDate()
                     : LocalDate.parse(valor, valor.contains("/") ? DATA_BR : DateTimeFormatter.ISO_LOCAL_DATE);
         } catch (DateTimeParseException e) {
-            throw new IllegalArgumentException("Data inválida na coluna E da aba OP, linha " + linha + ".", e);
+            throw new IllegalArgumentException("Data inválida na coluna " + (char) ('A' + coluna) + ", linha " + linha + ".", e);
         }
     }
 
@@ -187,7 +192,8 @@ public class ImportacaoInfoTeutoService {
         return valor.strip().toUpperCase(Locale.ROOT);
     }
 
-    private static final class Contagem {
+    private static final class LeituraOrdem {
+        private int inicio;
         private int ignoradas;
     }
 

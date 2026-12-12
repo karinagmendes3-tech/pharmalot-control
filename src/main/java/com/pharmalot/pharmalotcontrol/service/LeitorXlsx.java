@@ -30,7 +30,11 @@ final class LeitorXlsx {
     private LeitorXlsx() {
     }
 
-    static Set<String> ler(MultipartFile arquivo, Map<String, Folha> solicitadas) throws IOException {
+    static void ler(MultipartFile arquivo, Map<String, Folha> solicitadas) throws IOException {
+        ler(arquivo, solicitadas, null);
+    }
+
+    static void ler(MultipartFile arquivo, Map<String, Folha> solicitadas, Folha alternativaSeUnica) throws IOException {
         var temporario = Files.createTempFile("producao-", ".xlsx");
         try {
             try (var entrada = arquivo.getInputStream()) {
@@ -40,9 +44,11 @@ final class LeitorXlsx {
                 var leitor = new XSSFReader(pasta);
                 var planilhas = (XSSFReader.SheetIterator) leitor.getSheetsData();
                 boolean data1904;
+                boolean abaUnica;
                 try (var metadados = leitor.getWorkbookData()) {
-                    var propriedades = XMLHelper.newDocumentBuilder().parse(metadados)
-                            .getElementsByTagNameNS("*", "workbookPr").item(0);
+                    var documento = XMLHelper.newDocumentBuilder().parse(metadados);
+                    abaUnica = documento.getElementsByTagNameNS("*", "sheet").getLength() == 1;
+                    var propriedades = documento.getElementsByTagNameNS("*", "workbookPr").item(0);
                     var atributo = propriedades == null ? null : propriedades.getAttributes().getNamedItem("date1904");
                     data1904 = atributo != null && Set.of("1", "true").contains(atributo.getNodeValue());
                 }
@@ -54,6 +60,9 @@ final class LeitorXlsx {
                     try (var planilha = planilhas.next()) {
                         String nome = solicitadas.containsKey("") ? "" : planilhas.getSheetName();
                         Folha folha = solicitadas.get(nome);
+                        if (folha == null && abaUnica) {
+                            folha = alternativaSeUnica;
+                        }
                         if (folha == null) {
                             continue;
                         }
@@ -69,7 +78,6 @@ final class LeitorXlsx {
                 if (solicitadas.containsKey("") && lidas.isEmpty()) {
                     throw new IllegalArgumentException("O arquivo XLSX não contém planilha.");
                 }
-                return lidas;
             }
         } catch (OpenXML4JException | SAXException | ParserConfigurationException e) {
             throw new IOException("Não foi possível ler o arquivo XLSX.", e);
