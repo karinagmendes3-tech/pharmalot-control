@@ -116,3 +116,57 @@
         overflow-wrap: anywhere;
     }
 }
+
+.report-projeto, .report-bloco-titulo {
+    margin: 24px 0 14px;
+}
+
+.report-projeto > p, .report-bloco-titulo + p {
+    margin: 8px 0 14px;
+    line-height: 1.5;
+}
+
+.report-projeto h3 {
+    margin-bottom: 10px;
+    font-size: 1.12rem;
+}
+
+.report-semanas {
+    margin-bottom: 20px;
+}
+
+.report-barras-semana {
+    display: grid;
+    gap: 14px;
+    margin-top: 16px;
+    list-style: none;
+}
+
+.report-barras-semana li {
+    display: grid;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid #dde5ef;
+}
+
+.report-semana-titulo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: baseline;
+}
+
+.report-semana-contagens {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(115px, 100%), 1fr));
+    gap: 8px;
+}
+
+.report-semana-contagens dt {
+    color: #456078;
+    font-size: .86rem;
+}
+
+.report-semana-contagens dd {
+    font-weight: 700;
+}

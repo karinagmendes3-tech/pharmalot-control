@@ -4,6 +4,9 @@ import com.pharmalot.pharmalotcontrol.model.OrdemProducao;
 import com.pharmalot.pharmalotcontrol.service.ProducaoService;
 import com.pharmalot.pharmalotcontrol.service.OpBaseService;
 import com.pharmalot.pharmalotcontrol.repository.OpcenterEtapaRepository;
+import com.pharmalot.pharmalotcontrol.repository.ProducaoInfoTeutoRepository;
+import com.pharmalot.pharmalotcontrol.model.SemanaProjeto;
+import org.springframework.format.annotation.DateTimeFormat;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -13,7 +16,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.security.Principal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.Optional;
 
 @Controller
@@ -23,17 +28,23 @@ public class ProducaoController {
 
     private final OpBaseService opBaseService;
     private final OpcenterEtapaRepository etapasOpcenter;
+    private final ProducaoInfoTeutoRepository infoTeuto;
 
     public ProducaoController(ProducaoService producaoService, OpBaseService opBaseService,
-                              OpcenterEtapaRepository etapasOpcenter) {
+                              OpcenterEtapaRepository etapasOpcenter, ProducaoInfoTeutoRepository infoTeuto) {
         this.producaoService = producaoService;
         this.opBaseService = opBaseService;
         this.etapasOpcenter = etapasOpcenter;
+        this.infoTeuto = infoTeuto;
     }
 
     private void adicionarDadosOpcenter(String op, Model model) {
         opBaseService.buscarPorOp(op).ifPresent(base -> model.addAttribute("baseOpcenter", base));
         model.addAttribute("etapasOpcenter", etapasOpcenter.findByNumeroOpIgnoreCaseOrderByEtapaAsc(op));
+        LocalDate dataReal = producaoService.buscarUltimaDataProducao(op);
+        model.addAttribute("dataProducao", dataReal);
+        model.addAttribute("semanaProjeto", SemanaProjeto.numero(dataReal));
+        model.addAttribute("inicioProjeto", SemanaProjeto.INICIO);
     }
 
 
@@ -66,7 +77,12 @@ public class ProducaoController {
         model.addAttribute("tipoBusca", tipoBusca);
         model.addAttribute("termoBusca", op);
         if ("lote".equals(tipoBusca)) {
-            model.addAttribute("opsDoLote", opBaseService.buscarPorLote(op));
+            var resultados = new LinkedHashMap<String, OrdemDoLote>();
+            opBaseService.buscarPorLote(op).forEach(ordem -> resultados.put(ordem.getOp(),
+                    new OrdemDoLote(ordem.getOp(), ordem.getDescricaoProduto(), ordem.getStatusOp())));
+            infoTeuto.findByLoteIgnoreCaseOrderByNumeroOpAsc(op).forEach(ordem -> resultados.putIfAbsent(
+                    ordem.getNumeroOp(), new OrdemDoLote(ordem.getNumeroOp(), ordem.getDescricaoProduto(), "InfoTeuto")));
+            model.addAttribute("opsDoLote", resultados.values());
             return "producao";
         }
         adicionarDadosOpcenter(op, model);
@@ -138,6 +154,9 @@ public class ProducaoController {
 
             @RequestParam(required = false)
             String observacao,
+
+            @RequestParam(name = "dataProducao", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataProducao,
 
             Principal principal, Model model) {
 
@@ -215,7 +234,7 @@ public class ProducaoController {
         ===================================== */
 
         OrdemProducao ordemSalva = producaoService.salvarAtualizacao(
-                ordem, etapa, statusProcesso, quantidadeDesvios, principal.getName(), observacao);
+                ordem, etapa, statusProcesso, quantidadeDesvios, principal.getName(), observacao, dataProducao);
 
         /* =====================================
            RETORNA PARA A TELA
@@ -240,4 +259,5 @@ public class ProducaoController {
         adicionarDadosOpcenter(ordemSalva.getNumeroOp(), model);
         return "producao";
     }
+    public record OrdemDoLote(String op, String descricaoProduto, String statusOp) {}
 }

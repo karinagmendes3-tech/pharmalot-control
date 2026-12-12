@@ -491,6 +491,7 @@
 
                     <!-- NOVA COLUNA -->
 
+                    <th>Data de produção e semana</th>
                     <th class="supervisor-column">
                         Justificativa do Supervisor
                     </th>
@@ -607,6 +608,11 @@
                          JUSTIFICATIVA DO SUPERVISOR
                     ====================================== -->
 
+                    <td data-rotulo="Data real / semana"
+                        th:text="${registro.dataProducao == null ? '—' :
+                            #temporals.format(registro.dataProducao, 'dd/MM/yyyy') +
+                            (registro.semanaProjeto == null ? ' · Antes da Semana 1' : ' · Semana ' + registro.semanaProjeto)}">
+                    </td>
                     <td data-rotulo="Justificativa" class="celula-ampla supervisor-column">
 
 

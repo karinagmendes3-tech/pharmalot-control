@@ -28,14 +28,61 @@
                     <option value="SEM_CLASSIFICACAO" th:selected="${tipoLote == 'SEM_CLASSIFICACAO'}">Sem classificação</option>
                 </select>
             </label>
-            <label>Criação a partir de <input type="date" name="inicio" th:value="${inicio}"></label>
-            <label>Criação até <input type="date" name="fim" th:value="${fim}"></label>
+            <label>Data inicial <input type="date" name="inicio" th:value="${inicio}"></label>
+            <label>Data final <input type="date" name="fim" th:value="${fim}"></label>
             <label>Produto <input name="produto" th:value="${produto}" placeholder="Código ou descrição"></label>
             <button type="submit" class="btn-primary">Filtrar</button>
             <a href="/relatorios">Limpar</a>
         </form>
         <p th:if="${intervaloInvalido}" role="alert">A data inicial precisa ser anterior ou igual à data final.</p>
 
+        <section class="report-projeto" aria-labelledby="projeto-titulo">
+            <h2 id="projeto-titulo">Semanas do projeto · Produção real</h2>
+            <p class="report-note">A Semana 1 começou em 03/08/2026. Cada semana vai de segunda a domingo.
+                Esta seção usa a data real do InfoTeuto ou a data mais recente informada na atualização da OP.</p>
+            <p class="report-panel" th:if="${semanasProjeto.isEmpty()}">Sem lotes com data real neste recorte.</p>
+            <div th:unless="${semanasProjeto.isEmpty()}">
+                <section class="report-panel report-semanas">
+                    <h3>Evolução semanal</h3>
+                    <p>O percentual considera os lotes com situação na planilha de acompanhamento.</p>
+                    <ol class="report-barras-semana">
+                        <li th:each="semana : ${semanasProjeto}">
+                            <div class="report-semana-titulo">
+                                <strong th:text="|Semana ${semana.numero}|"></strong>
+                                <small th:text="|${semana.de} a ${semana.ate}|"></small>
+                            </div>
+                            <meter class="report-meter" aria-hidden="true" min="0" th:max="${projetoMaximo}"
+                                   th:value="${semana.total()}"></meter>
+                            <dl class="report-semana-contagens">
+                                <div><dt>Lotes</dt><dd th:text="${semana.total()}"></dd></div>
+                                <div><dt>Finalizados</dt><dd th:text="${semana.finalizados}"></dd></div>
+                                <div><dt>Outras situações</dt><dd th:text="${semana.demais}"></dd></div>
+                                <div><dt>Sem avaliação</dt><dd th:text="${semana.semAvaliacao}"></dd></div>
+                                <div><dt>% finalizados dos avaliados</dt><dd th:text="${semana.percentualFinalizados()}"></dd></div>
+                            </dl>
+                        </li>
+                    </ol>
+                </section>
+                <div class="report-charts">
+                    <section class="report-panel" th:each="grafico : ${graficosProjeto}">
+                        <h3 th:text="${grafico.titulo}"></h3>
+                        <p th:if="${grafico.barras.isEmpty()}">Sem registros neste recorte.</p>
+                        <ul class="report-bars" th:unless="${grafico.barras.isEmpty()}">
+                            <li th:each="barra : ${grafico.barras}">
+                                <span th:text="${barra.rotulo}"></span>
+                                <strong th:text="${barra.percentual == null ? barra.quantidade
+                                    : barra.quantidade + ' (' + barra.percentual + ')'}"></strong>
+                                <meter class="report-meter" aria-hidden="true" min="0"
+                                       th:max="${grafico.escala}" th:value="${barra.quantidade}"></meter>
+                            </li>
+                        </ul>
+                    </section>
+                </div>
+            </div>
+        </section>
+
+        <h2 class="report-bloco-titulo">OPs integradas · Opcenter</h2>
+        <p class="report-note">Nesta seção, o período corresponde à data de criação da OP.</p>
         <dl class="report-totals">
             <div class="report-panel"><dt>OPs integradas</dt><dd th:text="${totalOps}">0</dd></div>
             <div class="report-panel"><dt>Lotes distintos</dt><dd th:text="${totalLotes}">0</dd></div>

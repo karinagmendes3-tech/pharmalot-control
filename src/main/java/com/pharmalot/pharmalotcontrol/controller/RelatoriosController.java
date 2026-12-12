@@ -4,6 +4,7 @@ import com.pharmalot.pharmalotcontrol.model.OpBase;
 import com.pharmalot.pharmalotcontrol.repository.OpBaseRepository;
 import com.pharmalot.pharmalotcontrol.repository.OpcenterEtapaRepository;
 import com.pharmalot.pharmalotcontrol.repository.HistoricoProducaoRepository;
+import com.pharmalot.pharmalotcontrol.service.IndicadoresProjetoService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -22,12 +23,14 @@ public class RelatoriosController {
     private final OpBaseRepository ordens;
     private final OpcenterEtapaRepository etapas;
     private final HistoricoProducaoRepository historico;
+    private final IndicadoresProjetoService projeto;
 
     public RelatoriosController(OpBaseRepository ordens, OpcenterEtapaRepository etapas,
-                                HistoricoProducaoRepository historico) {
+                                HistoricoProducaoRepository historico, IndicadoresProjetoService projeto) {
         this.ordens = ordens;
         this.etapas = etapas;
         this.historico = historico;
+        this.projeto = projeto;
     }
 
     @GetMapping("/relatorios")
@@ -47,7 +50,7 @@ public class RelatoriosController {
         String termoProduto = chave(produto);
         var filtradas = base.stream()
                 .filter(op -> !intervaloInvalido && corresponde(op, inicio, fim, termoProduto))
-                .filter(op -> tipoLote == TipoLote.TODOS || classificarTipo(op) == tipoLote)
+                .filter(op -> tipoLote == TipoLote.TODOS || classificarTipo(op.getDescricaoProduto()) == tipoLote)
                 .toList();
         var numeros = filtradas.stream().map(OpBase::getOp).map(RelatoriosController::chave)
                 .collect(Collectors.toSet());
@@ -86,7 +89,8 @@ public class RelatoriosController {
         long abandonados = 0;
         long pendentes = 0;
         var justificativas = new TreeMap<String, Integer>();
-        for (var registro : historico.findAllByOrderByDataHoraRegistroDesc()) {
+        var registros = historico.findAllByOrderByDataHoraRegistroDesc();
+        for (var registro : registros) {
             if ("Abandonado".equalsIgnoreCase(registro.getStatusProcesso())
                     && numeros.contains(chave(registro.getOrdemProducao().getNumeroOp()))) {
                 abandonados++;
@@ -120,6 +124,17 @@ public class RelatoriosController {
                 Grafico.barras("OPs em andamento por etapa", porEtapa),
                 Grafico.barras("Justificativas registradas para abandonos", justificativas)
         ));
+        var resumoProjeto = projeto.resumir(registros, inicio, fim, lote ->
+                !intervaloInvalido && correspondeProduto(lote.codigoProduto(), lote.descricaoProduto(), termoProduto)
+                        && (tipoLote == TipoLote.TODOS || classificarTipo(lote.descricaoProduto()) == tipoLote));
+        model.addAttribute("semanasProjeto", resumoProjeto.semanas());
+        model.addAttribute("projetoMaximo", resumoProjeto.semanas().stream()
+                .mapToInt(IndicadoresProjetoService.Semana::total).max().orElse(1));
+        model.addAttribute("graficosProjeto", List.of(
+                Grafico.percentual("Situações dos lotes produzidos", resumoProjeto.situacoes()),
+                Grafico.barras("Subprocessos e causas", resumoProjeto.causas()),
+                Grafico.barras("Lotes por máquina informada", resumoProjeto.maquinas())
+        ));
         return "relatorios";
     }
 
@@ -127,12 +142,15 @@ public class RelatoriosController {
         var dia = op.getDataHoraCriacao() == null ? null : op.getDataHoraCriacao().toLocalDate();
         return (inicio == null || dia != null && !dia.isBefore(inicio))
                 && (fim == null || dia != null && !dia.isAfter(fim))
-                && (produto.isEmpty() || chave(op.getProduto()).contains(produto)
-                        || chave(op.getDescricaoProduto()).contains(produto));
+                && correspondeProduto(op.getProduto(), op.getDescricaoProduto(), produto);
     }
 
-    private static TipoLote classificarTipo(OpBase op) {
-        String descricao = chave(op.getDescricaoProduto());
+    private static boolean correspondeProduto(String codigo, String descricao, String produto) {
+        return produto.isEmpty() || chave(codigo).contains(produto) || chave(descricao).contains(produto);
+    }
+
+    private static TipoLote classificarTipo(String descricaoProduto) {
+        String descricao = chave(descricaoProduto);
         if (descricao.isEmpty()) {
             return TipoLote.SEM_CLASSIFICACAO;
         }

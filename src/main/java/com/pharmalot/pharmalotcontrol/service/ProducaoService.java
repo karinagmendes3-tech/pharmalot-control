@@ -5,10 +5,13 @@ import com.pharmalot.pharmalotcontrol.model.OpBase;
 import com.pharmalot.pharmalotcontrol.model.OrdemProducao;
 import com.pharmalot.pharmalotcontrol.repository.HistoricoProducaoRepository;
 import com.pharmalot.pharmalotcontrol.repository.OrdemProducaoRepository;
+import com.pharmalot.pharmalotcontrol.repository.ProducaoInfoTeutoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,16 +22,18 @@ public class ProducaoService {
     private final HistoricoProducaoRepository historicoRepository;
     private final OpBaseService opBaseService;
     private final AuditoriaService auditoria;
+    private final ProducaoInfoTeutoRepository infoTeuto;
 
     public ProducaoService(
             OrdemProducaoRepository ordemRepository,
             HistoricoProducaoRepository historicoRepository,
-            OpBaseService opBaseService, AuditoriaService auditoria) {
+            OpBaseService opBaseService, AuditoriaService auditoria, ProducaoInfoTeutoRepository infoTeuto) {
 
         this.ordemRepository = ordemRepository;
         this.historicoRepository = historicoRepository;
         this.opBaseService = opBaseService;
         this.auditoria = auditoria;
+        this.infoTeuto = infoTeuto;
     }
 
 
@@ -83,9 +88,26 @@ public class ProducaoService {
             return Optional.of(ordem);
         }
 
-        return Optional.empty();
+        return infoTeuto.findById(numeroOp.strip().toUpperCase(Locale.ROOT)).map(base -> {
+            var ordem = new OrdemProducao();
+            ordem.setNumeroOp(base.getNumeroOp());
+            ordem.setCodigoProduto(base.getCodigoProduto());
+            ordem.setDescricaoProduto(base.getDescricaoProduto());
+            ordem.setLote(base.getLote());
+            ordem.setOrigemDados("INFOTEUTO");
+            return ordem;
+        });
     }
 
+
+    public LocalDate buscarUltimaDataProducao(String numeroOp) {
+        return historicoRepository
+                .findFirstByOrdemProducao_NumeroOpIgnoreCaseAndDataProducaoIsNotNullOrderByDataHoraRegistroDescIdDesc(numeroOp)
+                .map(HistoricoProducao::getDataProducao)
+                .orElseGet(() -> infoTeuto.findById(numeroOp.strip().toUpperCase(Locale.ROOT))
+                        .map(com.pharmalot.pharmalotcontrol.model.ProducaoInfoTeuto::getDataProducao)
+                        .orElse(null));
+    }
 
     /* =====================================
        SALVAR OP
@@ -93,9 +115,9 @@ public class ProducaoService {
 
     @Transactional
     public OrdemProducao salvarAtualizacao(OrdemProducao ordem, String etapa, String statusProcesso,
-                                           Integer quantidadeDesvios, String operador, String observacao) {
+                                           Integer quantidadeDesvios, String operador, String observacao, LocalDate dataProducao) {
         OrdemProducao salva = ordemRepository.save(ordem);
-        var registro = registrarEtapa(salva, etapa, statusProcesso, quantidadeDesvios, operador, observacao);
+        var registro = registrarEtapa(salva, etapa, statusProcesso, quantidadeDesvios, operador, observacao, dataProducao);
         auditoria.registrar(operador, "Lote atualizado", "OP %s · Lote %s · Registro %s · %s"
                 .formatted(salva.getNumeroOp(), salva.getLote(), registro.getId(), statusProcesso));
         return salva;
@@ -107,7 +129,7 @@ public class ProducaoService {
             String statusProcesso,
             Integer quantidadeDesvios,
             String operador,
-            String observacao) {
+            String observacao, LocalDate dataProducao) {
 
         HistoricoProducao historico =
                 new HistoricoProducao();
@@ -140,6 +162,7 @@ public class ProducaoService {
                 LocalDateTime.now()
         );
 
+        historico.registrarDataProducao(dataProducao, ordem);
         return historicoRepository.save(
                 historico
         );

@@ -146,6 +146,14 @@
                         <input id="quantidadeDesvios" name="quantidadeDesvios" type="number" min="0" step="1" value="0"
                                inputmode="numeric">
                     </div>
+                    <div class="lotes-campo">
+                        <label for="dataProducao">Data real de produção ou embalagem</label>
+                        <input type="date" id="dataProducao" name="dataProducao" th:value="${dataProducao}"
+                               th:data-inicio-projeto="${inicioProjeto}" aria-describedby="semanaDaProducao">
+                        <output id="semanaDaProducao" for="dataProducao"
+                                th:text="${dataProducao == null ? 'Informe a data para ver a semana.' :
+                                    (semanaProjeto == null ? 'Antes da Semana 1' : 'Semana ' + semanaProjeto)}"></output>
+                    </div>
                     <div class="lotes-campo lotes-linha">
                         <label for="observacao">Observação ou motivo <span>(opcional)</span></label>
                         <textarea id="observacao" name="observacao" rows="3"></textarea>
@@ -167,6 +175,15 @@
         };
         etapaSelecionada.addEventListener('change', preencherDesvios);
         preencherDesvios();
+    }
+    const dataReal = document.getElementById('dataProducao');
+    if (dataReal) {
+        const semana = document.getElementById('semanaDaProducao');
+        dataReal.addEventListener('input', () => {
+            const dias = (Date.parse(dataReal.value) - Date.parse(dataReal.dataset.inicioProjeto)) / 86400000;
+            semana.textContent = !dataReal.value ? 'Informe a data para ver a semana.'
+                : dias < 0 ? 'Antes da Semana 1' : 'Semana ' + (Math.floor(dias / 7) + 1);
+        });
     }
 </script>
 </body>

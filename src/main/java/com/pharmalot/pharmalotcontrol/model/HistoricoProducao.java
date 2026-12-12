@@ -2,6 +2,7 @@ package com.pharmalot.pharmalotcontrol.model;
 
 import jakarta.persistence.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
@@ -39,6 +40,34 @@ public class HistoricoProducao {
 
     @Column(name = "data_hora_justificativa")
     private LocalDateTime dataHoraJustificativa;
+
+    @Column(name = "data_producao")
+    private LocalDate dataProducao;
+
+    @Column(name = "lote_na_atualizacao")
+    private String loteNaAtualizacao;
+
+    @Column(name = "codigo_produto_na_atualizacao")
+    private String codigoProdutoNaAtualizacao;
+
+    @Column(name = "produto_na_atualizacao")
+    private String produtoNaAtualizacao;
+
+    public LocalDate getDataProducao() { return dataProducao; }
+    public String getLoteNaAtualizacao() { return loteNaAtualizacao; }
+    public String getCodigoProdutoNaAtualizacao() { return codigoProdutoNaAtualizacao; }
+    public String getProdutoNaAtualizacao() { return produtoNaAtualizacao; }
+
+    public Integer getSemanaProjeto() {
+        return SemanaProjeto.numero(dataProducao);
+    }
+
+    public void registrarDataProducao(LocalDate data, OrdemProducao ordem) {
+        dataProducao = data;
+        loteNaAtualizacao = ordem.getLote();
+        codigoProdutoNaAtualizacao = ordem.getCodigoProduto();
+        produtoNaAtualizacao = ordem.getDescricaoProduto();
+    }
 
     public HistoricoProducao() {
     }

@@ -1,31 +1,16 @@
 package com.pharmalot.pharmalotcontrol.service;
 
 import com.pharmalot.pharmalotcontrol.model.OpBase;
+import com.pharmalot.pharmalotcontrol.service.LeitorXlsx.LinhaExcel;
 import com.pharmalot.pharmalotcontrol.model.OpcenterEtapa;
 import com.pharmalot.pharmalotcontrol.repository.OpBaseRepository;
 import com.pharmalot.pharmalotcontrol.repository.OpcenterEtapaRepository;
-import org.apache.poi.openxml4j.exceptions.OpenXML4JException;
-import org.apache.poi.openxml4j.opc.OPCPackage;
-import org.apache.poi.openxml4j.opc.PackageAccess;
-import org.apache.poi.ss.usermodel.DataFormatter;
-import org.apache.poi.ss.usermodel.DateUtil;
-import org.apache.poi.ss.util.CellReference;
-import org.apache.poi.util.XMLHelper;
-import org.apache.poi.xssf.eventusermodel.ReadOnlySharedStringsTable;
-import org.apache.poi.xssf.eventusermodel.XSSFReader;
-import org.apache.poi.xssf.eventusermodel.XSSFSheetXMLHandler;
-import org.apache.poi.xssf.usermodel.XSSFComment;
-import org.xml.sax.InputSource;
-import org.xml.sax.SAXException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import javax.xml.parsers.ParserConfigurationException;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -133,41 +118,18 @@ public class ImportacaoOpcenterService {
                             Consumer<LinhaExcel> consumir) throws IOException {
         var esperadas = new ArrayList<>(COLUNAS_COMUNS);
         esperadas.addAll(adicionais);
-        var temporario = Files.createTempFile("opcenter-", ".xlsx");
-        try {
-            try (var entrada = arquivo.getInputStream()) {
-                Files.copy(entrada, temporario, StandardCopyOption.REPLACE_EXISTING);
+        LeitorXlsx.ler(arquivo, Map.of("", new LeitorXlsx.Folha(esperadas.size(), linha -> {
+            if (linha.numero() == 1) {
+                for (int coluna = 0; coluna < esperadas.size(); coluna++) {
+                    if (!esperadas.get(coluna).equalsIgnoreCase(linha.texto(coluna))) {
+                        throw new IllegalArgumentException("Cabeçalho inválido no relatório por " + tipo
+                                + ". Coluna " + (coluna + 1) + " esperada: " + esperadas.get(coluna));
+                    }
+                }
+            } else if (!linha.texto(0).isBlank()) {
+                consumir.accept(linha);
             }
-            try (var pasta = OPCPackage.open(temporario.toFile(), PackageAccess.READ)) {
-                var leitor = new XSSFReader(pasta);
-                var planilhas = leitor.getSheetsData();
-                if (!planilhas.hasNext()) {
-                    throw new IllegalArgumentException("Relatório por " + tipo + " sem planilha.");
-                }
-
-                boolean data1904;
-                try (var metadados = leitor.getWorkbookData()) {
-                    var propriedades = XMLHelper.newDocumentBuilder().parse(metadados)
-                            .getElementsByTagNameNS("*", "workbookPr").item(0);
-                    var atributo = propriedades == null ? null : propriedades.getAttributes().getNamedItem("date1904");
-                    data1904 = atributo != null && Set.of("1", "true").contains(atributo.getNodeValue());
-                }
-
-                var linhas = new LeitorDeLinhas(tipo, esperadas, consumir);
-                var parser = XMLHelper.newXMLReader();
-                parser.setContentHandler(new XSSFSheetXMLHandler(
-                        leitor.getStylesTable(), new ReadOnlySharedStringsTable(pasta), linhas,
-                        new FormatoOpcenter(data1904), false));
-                try (var planilha = planilhas.next()) {
-                    parser.parse(new InputSource(planilha));
-                }
-                linhas.validarCabecalhoPresente();
-            }
-        } catch (OpenXML4JException | SAXException | ParserConfigurationException e) {
-            throw new IOException("Não foi possível ler o XLSX por " + tipo + ".", e);
-        } finally {
-            Files.deleteIfExists(temporario);
-        }
+        })));
     }
 
     private static String chave(LinhaExcel linha) {
@@ -202,80 +164,6 @@ public class ImportacaoOpcenterService {
             }
         }
         throw new IllegalArgumentException("Data de criação inválida na linha " + linha.numero());
-    }
-
-    private static final class FormatoOpcenter extends DataFormatter {
-        private final boolean data1904;
-
-        FormatoOpcenter(boolean data1904) {
-            super(Locale.ROOT);
-            this.data1904 = data1904;
-        }
-
-        @Override
-        public String formatRawCellContents(double valor, int indice, String formato) {
-            if (DateUtil.isADateFormat(indice, formato) && DateUtil.isValidExcelDate(valor)) {
-                return DateUtil.getLocalDateTime(valor, data1904).toString();
-            }
-            return super.formatRawCellContents(valor, indice, formato, data1904);
-        }
-    }
-
-    private record LinhaExcel(int numero, String[] colunas) {
-        String texto(int coluna) {
-            return Objects.requireNonNullElse(colunas[coluna], "").strip();
-        }
-    }
-
-    private static final class LeitorDeLinhas implements XSSFSheetXMLHandler.SheetContentsHandler {
-        private final String tipo;
-        private final List<String> esperadas;
-        private final Consumer<LinhaExcel> consumir;
-        private LinhaExcel linha;
-        private boolean cabecalhoLido;
-
-        LeitorDeLinhas(String tipo, List<String> esperadas, Consumer<LinhaExcel> consumir) {
-            this.tipo = tipo;
-            this.esperadas = esperadas;
-            this.consumir = consumir;
-        }
-
-        @Override
-        public void startRow(int indice) {
-            linha = new LinhaExcel(indice + 1, new String[esperadas.size()]);
-        }
-
-        @Override
-        public void cell(String referencia, String valor, XSSFComment comentario) {
-            int coluna = new CellReference(referencia).getCol();
-            if (coluna < esperadas.size()) {
-                linha.colunas()[coluna] = valor;
-            }
-        }
-
-        @Override
-        public void endRow(int indice) {
-            if (indice == 0) {
-                for (int coluna = 0; coluna < esperadas.size(); coluna++) {
-                    if (!esperadas.get(coluna).equalsIgnoreCase(linha.texto(coluna))) {
-                        throw new IllegalArgumentException("Cabeçalho inválido no relatório por " + tipo
-                                + ". Coluna " + (coluna + 1) + " esperada: " + esperadas.get(coluna));
-                    }
-                }
-                cabecalhoLido = true;
-                return;
-            }
-            validarCabecalhoPresente();
-            if (!linha.texto(0).isBlank()) {
-                consumir.accept(linha);
-            }
-        }
-
-        void validarCabecalhoPresente() {
-            if (!cabecalhoLido) {
-                throw new IllegalArgumentException("Cabeçalho ausente no relatório por " + tipo + ".");
-            }
-        }
     }
 
     public record Resultado(int ops, int etapas) {}
