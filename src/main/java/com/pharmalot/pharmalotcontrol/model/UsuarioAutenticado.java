@@ -9,7 +9,7 @@ public final class UsuarioAutenticado extends User {
 
     public UsuarioAutenticado(Usuario usuario) {
         super(usuario.getLogin(), usuario.getSenhaHash(),
-                AuthorityUtils.createAuthorityList(usuario.isAdministrador() ? "ROLE_ADMIN" : "ROLE_USUARIO"));
+                AuthorityUtils.createAuthorityList(usuario.isAdministrador() ? "ROLE_ADMIN" : (usuario.isSupervisor() ? "ROLE_SUPERVISOR" : "ROLE_USUARIO")));
         this.nome = usuario.getNome();
         this.revisaoSenha = usuario.getRevisaoSenha();
     }

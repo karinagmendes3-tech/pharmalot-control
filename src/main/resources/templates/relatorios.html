@@ -14,11 +14,16 @@
     <main class="main-content">
         <header>
             <h1>Indicadores</h1>
-            <p>Indicadores da base importada do Opcenter.</p>
+            <p>Acompanhe as OPs produzidas e os status registrados no sistema.</p>
         </header>
 
-        <p th:if="${ultimaImportacao != null}"
-           th:text="|Última importação: ${#temporals.format(ultimaImportacao, 'dd/MM/yyyy HH:mm')}|"></p>
+        <dl class="report-totals report-principais">
+            <div class="report-panel"><dt>OPs distintas · InfoTeuto</dt><dd th:text="${resumoProjeto.total()}">0</dd></div>
+            <div class="report-panel andamento"><dt>Em andamento</dt><dd th:text="${resumoProjeto.andamento}">0</dd></div>
+            <div class="report-panel concluido"><dt>Concluído</dt><dd th:text="${resumoProjeto.concluidos}">0</dd></div>
+            <div class="report-panel interrompido"><dt>Interrompido</dt><dd th:text="${resumoProjeto.interrompidos}">0</dd></div>
+        </dl>
+        <p class="report-note" th:if="${resumoProjeto.semStatus > 0}" th:text="|${resumoProjeto.semStatus} OP(s) sem status atual classificável. Fazem parte do total, mas não das três contagens.|"></p>
         <p class="report-atalho"><a href="#implantacao-semanal">Ver quadro semanal Opcenter × Papel</a></p>
         <form class="report-panel report-filters" method="get" th:action="@{/relatorios}">
             <label for="tipoLote">Tipo de lote
@@ -39,31 +44,34 @@
 
         <section class="report-projeto" aria-labelledby="projeto-titulo">
             <h2 id="projeto-titulo">Semanas do projeto · Produção real</h2>
-            <p class="report-note">A Semana 1 começou em 03/08/2026. Cada semana vai de segunda a domingo.
-                Esta seção usa a data real do InfoTeuto ou a data mais recente informada na atualização da OP.</p>
-            <p class="report-panel" th:if="${semanasProjeto.isEmpty()}">Sem lotes com data real neste recorte.</p>
+            <p class="report-note">Semana 1: 03/08/2026 a 09/08/2026. O total semanal conta OPs distintas pela coluna Data do InfoTeuto. Os status refletem a atualização mais recente de cada OP/lote registrada nesta aplicação, inclusive quando feita após a semana de produção. A taxa de conclusão divide as OPs concluídas pelo total importado no recorte.</p>
+            <p class="report-panel" th:if="${resumoProjeto.total() == 0}">Sem OPs do InfoTeuto neste recorte. Confira a importação.</p>
             <div th:unless="${semanasProjeto.isEmpty()}">
                 <section class="report-panel report-semanas">
                     <h3>Evolução semanal</h3>
-                    <p>O percentual considera os lotes com situação na planilha de acompanhamento.</p>
-                    <ol class="report-barras-semana">
-                        <li th:each="semana : ${semanasProjeto}">
-                            <div class="report-semana-titulo">
-                                <strong th:text="|Semana ${semana.numero}|"></strong>
-                                <small th:text="|${semana.de} a ${semana.ate}|"></small>
-                            </div>
-                            <meter class="report-meter" aria-hidden="true" min="0" th:max="${projetoMaximo}"
-                                   th:value="${semana.total()}"></meter>
-                            <dl class="report-semana-contagens">
-                                <div><dt>Lotes</dt><dd th:text="${semana.total()}"></dd></div>
-                                <div><dt>Finalizados</dt><dd th:text="${semana.finalizados}"></dd></div>
-                                <div><dt>Outras situações</dt><dd th:text="${semana.demais}"></dd></div>
-                                <div><dt>Sem avaliação</dt><dd th:text="${semana.semAvaliacao}"></dd></div>
-                                <div><dt>% finalizados dos avaliados</dt><dd th:text="${semana.percentualFinalizados()}"></dd></div>
-                            </dl>
-                        </li>
-                    </ol>
+                    <div class="report-week-table">
+                        <table class="tabela-cartoes report-week" aria-label="Evolução semanal">
+                            <thead><tr><th>Semana</th><th>Período</th><th>OPs distintas</th><th>Em andamento</th><th>Concluído</th><th>Interrompido</th><th>Sem status</th><th>Taxa de conclusão</th></tr></thead>
+                            <tbody>
+                            <tr th:each="semana : ${semanasProjeto}" class="report-week-row"
+                                th:attr="data-semana=${semana.numero},data-total=${semana.total()},data-taxa=${semana.taxa()}">
+                                <td data-rotulo="Semana" th:text="|Semana ${semana.numero}|"></td>
+                                <td data-rotulo="Período" th:text="|${semana.de} a ${semana.ate}|"></td>
+                                <td data-rotulo="OPs distintas" th:text="${semana.total()}"></td>
+                                <td data-rotulo="Em andamento" th:text="${semana.andamento}"></td>
+                                <td data-rotulo="Concluído" th:text="${semana.concluidos}"></td>
+                                <td data-rotulo="Interrompido" th:text="${semana.interrompidos}"></td>
+                                <td data-rotulo="Sem status" th:text="${semana.semStatus}"></td>
+                                <td data-rotulo="Taxa de conclusão"><strong th:text="${semana.percentualFinalizados()}"></strong></td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </section>
+                <div class="report-charts report-graficos-semana">
+                    <section class="report-panel"><h3>OPs distintas por semana</h3><canvas id="graficoVolume" role="img" aria-label="Gráfico de colunas de OPs por semana; valores na tabela anterior"></canvas></section>
+                    <section class="report-panel"><h3>Taxa de conclusão por semana</h3><canvas id="graficoTaxa" role="img" aria-label="Gráfico de linha da taxa de conclusão; valores na tabela anterior"></canvas></section>
+                </div>
                 <div class="report-charts">
                     <section class="report-panel" th:each="grafico : ${graficosProjeto}">
                         <h3 th:text="${grafico.titulo}"></h3>
@@ -82,21 +90,11 @@
             </div>
         </section>
 
-        <h2 class="report-bloco-titulo">OPs integradas · Opcenter</h2>
-        <p class="report-note">Nesta seção, o período corresponde à data de criação da OP.</p>
-        <dl class="report-totals">
-            <div class="report-panel"><dt>OPs integradas</dt><dd th:text="${totalOps}">0</dd></div>
-            <div class="report-panel"><dt>Lotes distintos</dt><dd th:text="${totalLotes}">0</dd></div>
-            <div class="report-panel"><dt>Desvios nas OPs</dt><dd th:text="${desvios}">0</dd></div>
-            <div class="report-panel"><dt>Comentários nas OPs</dt><dd th:text="${comentarios}">0</dd></div>
-            <div class="report-panel"><dt>Registros locais abandonados</dt><dd th:text="${abandonados}">0</dd></div>
-            <div class="report-panel"><dt>Justificativas pendentes</dt><dd th:text="${pendentes}">0</dd></div>
-        </dl>
-
-        <p th:if="${totalOps == 0 and !intervaloInvalido}" class="report-panel">
-            Nenhuma OP importada para os filtros atuais. <a href="/administracao">Importar planilhas</a>
-        </p>
-
+        <details class="report-panel report-secundario">
+            <summary>Indicadores complementares da exportação Opcenter</summary>
+            <p class="report-note">O período desta seção corresponde à data de criação da OP. As contagens por etapa podem incluir a mesma OP mais de uma vez.</p>
+            <p th:if="${ultimaImportacao != null}" th:text="|Última importação: ${#temporals.format(ultimaImportacao, 'dd/MM/yyyy HH:mm')}|"></p>
+            <p th:if="${totalOps == 0}">Nenhuma OP importada para os filtros atuais.</p>
         <div class="report-charts" th:if="${totalOps > 0}">
             <section class="report-panel" th:each="grafico : ${graficos}">
                 <h2 th:text="${grafico.titulo}"></h2>
@@ -112,10 +110,8 @@
                 </ul>
             </section>
         </div>
-        <p class="report-note">Produtos com descrição iniciada por SA são classificados como semiacabados.
-            Produtos sem descrição ficam sem classificação. O mesmo lote pode aparecer em semanas diferentes,
-            e uma OP pode aparecer em várias etapas.
-            Os abandonos e as justificativas vêm da aba <a href="/historico">Lotes atualizados</a>.</p>
+        </details>
+        <p class="report-note">Produtos com descrição iniciada por SA são classificados como semiacabados. Produtos sem descrição ficam sem classificação.</p>
         <section class="report-panel report-implantacao" id="implantacao-semanal" aria-labelledby="implantacao-titulo">
             <h2 id="implantacao-titulo">Implantação semanal · Opcenter × Papel</h2>
             <p>Consolidado de acondicionamento da aba <strong>BD 2</strong>, independente dos filtros acima.</p>
@@ -150,5 +146,50 @@
         </section>
     </main>
 </div>
+<script>
+    const semanas = [...document.querySelectorAll('.report-week-row')].map(r => ({
+        semana: Number(r.dataset.semana), total: Number(r.dataset.total), taxa: Number(r.dataset.taxa)
+    }));
+    function desenhar(id, percentual) {
+        const canvas = document.getElementById(id);
+        if (!canvas || !semanas.length) return;
+        const largura = Math.max(220, canvas.clientWidth), altura = 220, escala = window.devicePixelRatio || 1;
+        canvas.width = largura * escala; canvas.height = altura * escala;
+        const ctx = canvas.getContext('2d'); ctx.scale(escala, escala);
+        const x0 = 42, topo = 15, base = altura - 35, area = largura - x0 - 12;
+        const maximo = percentual ? 100 : Math.max(4, Math.ceil(Math.max(...semanas.map(s => s.total)) / 4) * 4);
+        const passo = area / semanas.length;
+        const y = valor => base - (base - topo) * valor / maximo;
+        ctx.font = '11px sans-serif'; ctx.textAlign = 'right'; ctx.fillStyle = '#52677e';
+        for (let i = 0; i <= 4; i++) {
+            const valor = maximo * i / 4, alturaLinha = y(valor);
+            ctx.strokeStyle = '#e0e8f0'; ctx.beginPath(); ctx.moveTo(x0, alturaLinha); ctx.lineTo(largura - 12, alturaLinha); ctx.stroke();
+            ctx.fillText(valor + (percentual ? '%' : ''), x0 - 5, alturaLinha + 4);
+        }
+        ctx.textAlign = 'center';
+        let conectando = false;
+        ctx.strokeStyle = '#17815f'; ctx.lineWidth = 2; ctx.beginPath();
+        semanas.forEach((s, i) => {
+            const x = x0 + passo * (i + .5);
+            if (percentual) {
+                if (!s.total) { conectando = false; return; }
+                if (conectando) ctx.lineTo(x, y(s.taxa)); else ctx.moveTo(x, y(s.taxa));
+                conectando = true;
+            } else {
+                ctx.fillStyle = '#286bc0';
+                ctx.fillRect(x - passo * .32, y(s.total), Math.max(1, passo * .64), base - y(s.total));
+            }
+        });
+        if (percentual) {
+            ctx.stroke(); ctx.fillStyle = '#17815f';
+            semanas.forEach((s, i) => { if (s.total) {ctx.beginPath();ctx.arc(x0 + passo * (i + .5), y(s.taxa), 3, 0, 2*Math.PI);ctx.fill();} });
+        }
+        ctx.fillStyle = '#52677e';
+        const intervalo = Math.max(1, Math.ceil(27 / passo));
+        semanas.forEach((s, i) => { if (i % intervalo === 0) ctx.fillText('S' + s.semana, x0 + passo * (i + .5), base + 17); });
+    }
+    function redesenhar() { desenhar('graficoVolume', false); desenhar('graficoTaxa', true); }
+    redesenhar(); window.addEventListener('resize', redesenhar);
+</script>
 </body>
 </html>

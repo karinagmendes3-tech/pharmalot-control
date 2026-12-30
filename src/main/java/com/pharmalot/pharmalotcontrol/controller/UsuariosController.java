@@ -54,6 +54,18 @@ public class UsuariosController {
         return "redirect:/usuarios";
     }
 
+    @PostMapping("/perfil")
+    public String alterarPerfil(@RequestParam String login, @RequestParam boolean supervisor,
+                               Principal principal, RedirectAttributes mensagens) {
+        try {
+            servico.definirSupervisor(login, supervisor, principal.getName());
+            mensagens.addFlashAttribute("sucesso", "Perfil atualizado. O usuário deverá entrar novamente.");
+        } catch (IllegalArgumentException | UsernameNotFoundException e) {
+            mensagens.addFlashAttribute("erro", e.getMessage());
+        }
+        return "redirect:/usuarios";
+    }
+
     @PostMapping("/senha")
     public String redefinirSenha(@RequestParam("login") String login, @RequestParam("senha") String senha,
                                  @RequestParam("confirmacao") String confirmacao, Principal principal,

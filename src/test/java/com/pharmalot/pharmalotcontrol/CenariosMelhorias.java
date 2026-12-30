@@ -1,0 +1,107 @@
+package com.pharmalot.pharmalotcontrol;
+
+import com.pharmalot.pharmalotcontrol.model.*;
+import com.pharmalot.pharmalotcontrol.repository.*;
+import com.pharmalot.pharmalotcontrol.service.*;
+import java.lang.reflect.Proxy;
+import java.time.*;
+import java.util.*;
+import java.util.function.BiFunction;
+
+/** Testes isolados: dados sintéticos, sem conexão com PostgreSQL. */
+public final class CenariosMelhorias {
+    private CenariosMelhorias() {}
+
+    @SuppressWarnings("unchecked")
+    private static <T> T repositorio(Class<T> tipo, BiFunction<String, Object[], Object> executar) {
+        return (T) Proxy.newProxyInstance(tipo.getClassLoader(), new Class<?>[]{tipo},
+                (proxy, metodo, args) -> executar.apply(metodo.getName(), args == null ? new Object[0] : args));
+    }
+    private static void conferir(boolean ok, String mensagem) {
+        if (!ok) throw new AssertionError(mensagem);
+    }
+    private static HistoricoProducao registro(String op, String lote, String status, LocalDate data) {
+        var ordem = new OrdemProducao();
+        ordem.setNumeroOp(op); ordem.setLote(lote);
+        var registro = new HistoricoProducao();
+        registro.setOrdemProducao(ordem); registro.setStatusProcesso(status);
+        registro.setDataAtualizacao(data); registro.setDataHoraRegistro(data.atTime(10, 0));
+        registro.registrarDataProducao(null, ordem);
+        return registro;
+    }
+
+    public static void executar() {
+        LocalDate dia = LocalDate.of(2026,8,3);
+        var info = repositorio(ProducaoInfoTeutoRepository.class, (m,a) -> switch(m) {
+            case "findAll" -> List.of(new ProducaoInfoTeuto("100","P","Produto","L",dia),
+                    new ProducaoInfoTeuto("101","P","Produto","L",dia.plusDays(1)),
+                    new ProducaoInfoTeuto("102","Q","Produto Q","M",dia.plusDays(2)));
+            case "findById" -> Optional.empty();
+            case "findByLoteIgnoreCaseOrderByNumeroOpAsc" -> List.of();
+            default -> throw new AssertionError(m);
+        });
+        var indicadores = new IndicadoresProjetoService(info);
+        var r = indicadores.resumir(List.of(registro("100","L","Em andamento",dia),
+                registro("100","L","Concluído",dia.plusDays(2)),
+                registro("101","L","Interrompido",dia),
+                registro("999","Z","Concluído",dia)), dia, dia.plusDays(13), p -> true);
+        conferir(r.total()==3 && r.concluidos()==1 && r.interrompidos()==1 && r.andamento()==0 && r.semStatus()==1,
+                "Contagem distinta por OP, apenas InfoTeuto, e último status");
+        conferir(r.semanas().size()==2 && r.semanas().get(1).total()==0, "Semana vazia");
+        conferir(Math.abs(r.semanas().getFirst().taxa()-100.0/3)<0.001, "Denominador inclui OP sem status");
+
+        var salvas = new ArrayList<OrdemProducao>();
+        var registros = new ArrayList<HistoricoProducao>();
+        var ordens = repositorio(OrdemProducaoRepository.class, (m,a) -> switch(m) {
+            case "findByNumeroOpIgnoreCase" -> salvas.stream().filter(o->o.getNumeroOp().equalsIgnoreCase((String)a[0])).findFirst();
+            case "findByLoteIgnoreCaseOrderByNumeroOpAsc" -> salvas.stream().filter(o->o.getLote().equalsIgnoreCase((String)a[0])).toList();
+            case "save" -> { var o=(OrdemProducao)a[0]; if(!salvas.contains(o))salvas.add(o); yield o; }
+            default -> throw new AssertionError(m);
+        });
+        var bases = repositorio(OpBaseRepository.class, (m,a) -> switch(m) {
+            case "findByOpIgnoreCase" -> {
+                if (!"300".equalsIgnoreCase((String)a[0])) yield Optional.empty();
+                var base = new OpBase();
+                base.setOp("300"); base.setProduto("COD"); base.setDescricaoProduto("Importado");
+                base.setLote("LT-300"); base.setStatusOp("Criado"); base.setQuantidadeDesvios(4);
+                yield Optional.of(base);
+            }
+            case "findByLoteIgnoreCaseOrderByOpAsc" -> List.of();
+            default -> throw new AssertionError(m);
+        });
+        var hist = repositorio(HistoricoProducaoRepository.class, (m,a) -> switch(m) {
+            case "save" -> { var h=(HistoricoProducao)a[0]; registros.add(h); yield h; }
+            case "bloquearPorId" -> Optional.of(registros.getFirst());
+            default -> throw new AssertionError(m);
+        });
+        var audit = new AuditoriaService(repositorio(EventoAuditoriaRepository.class,(m,a)->a[0]));
+        var servico = new ProducaoService(ordens,hist,new OpBaseService(bases),audit,info);
+        var salva = servico.salvarAtualizacao("200","P","Descrição","LOTE-1","Criado","Encapsulamento",
+                "Interrompido","ERRO NO SISTEMA","assistente","",dia);
+        conferir(salva.getOrigemDados().equals("MANUAL") && servico.buscarPorLote("LOTE-1").size()==1, "OP manual pesquisável pelo lote");
+        servico.salvarAtualizacao("200","ALTERADO","ALTERADO","ALTERADO","Fechado","Envase",
+                "Concluído","ERRO NO SISTEMA","assistente","",dia.plusDays(1));
+        conferir(salva.getLote().equals("LOTE-1") && salva.getCodigoProduto().equals("P") &&
+                salva.getDescricaoProduto().equals("Descrição") && salva.getStatusOp().equals("Fechado"), "Identidade protegida, status editável");
+        conferir(registros.size()==2 && registros.getFirst().getMotivoInterrupcao().equals("ERRO NO SISTEMA") &&
+                registros.getLast().getMotivoInterrupcao()==null && registros.getLast().getQuantidadeDesvios()==null,
+                "Motivo e desvios");
+        try {
+            servico.salvarAtualizacao("200","","","","Fechado","Envase","Interrompido","","assistente","",dia);
+            throw new AssertionError("Motivo obrigatório");
+        } catch(IllegalArgumentException esperado) { conferir(registros.size()==2,"Sem registro inválido"); }
+        servico.validarRegistro(1L,"supervisor");
+        conferir(registros.getFirst().getValidadoPor().equals("supervisor") && registros.getFirst().getValidadoEm()!=null, "Validação auditada");
+        try { servico.validarRegistro(1L,"outro"); throw new AssertionError("Validação duplicada"); }
+        catch(IllegalStateException esperado) { conferir(registros.getFirst().getValidadoPor().equals("supervisor"),"Validação preservada"); }
+        var importada = servico.salvarAtualizacao("300","X","X","X","Fechado","Flexografia",
+                "Concluído","","assistente","",dia);
+        conferir(importada.getCodigoProduto().equals("COD") && importada.getLote().equals("LT-300")
+                && registros.getLast().getQuantidadeDesvios()==4, "Proteção e desvios da base importada");
+        var usuario = new Usuario("teste","Teste","hash",false);
+        conferir(new UsuarioAutenticado(usuario).getAuthorities().stream().noneMatch(a->a.getAuthority().equals("ROLE_SUPERVISOR")), "Assistente sem perfil");
+        usuario.definirSupervisor(true);
+        conferir(new UsuarioAutenticado(usuario).getAuthorities().stream().anyMatch(a->a.getAuthority().equals("ROLE_SUPERVISOR")), "Supervisor autorizado");
+    }
+    public static void main(String[] args) { executar(); System.out.println("Cenarios de melhorias: OK"); }
+}

@@ -1,6 +1,8 @@
 package com.pharmalot.pharmalotcontrol.controller;
 
 import com.pharmalot.pharmalotcontrol.model.HistoricoProducao;
+import com.pharmalot.pharmalotcontrol.model.OpcoesProducao;
+import jakarta.servlet.http.HttpServletRequest;
 import com.pharmalot.pharmalotcontrol.service.ProducaoService;
 
 import org.springframework.stereotype.Controller;
@@ -29,7 +31,7 @@ public class HistoricoController {
     ===================================== */
 
     @GetMapping("/historico")
-    public String historico(Model model) {
+    public String historico(Model model, HttpServletRequest request) {
 
         List<HistoricoProducao> registros =
                 producaoService.buscarTodoHistorico();
@@ -39,9 +41,23 @@ public class HistoricoController {
                 registros
         );
 
+        model.addAttribute("etapas", OpcoesProducao.ETAPAS);
+        model.addAttribute("statusProcessos", OpcoesProducao.STATUS);
+        model.addAttribute("podeValidar", request.isUserInRole("ADMIN") || request.isUserInRole("SUPERVISOR"));
         return "historico";
     }
 
+
+    @PostMapping("/historico/validar")
+    public String validar(@RequestParam Long historicoId, Principal principal, RedirectAttributes mensagens) {
+        try {
+            producaoService.validarRegistro(historicoId, principal.getName());
+            mensagens.addFlashAttribute("sucesso", "Status validado com sucesso.");
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            mensagens.addFlashAttribute("erro", e.getMessage());
+        }
+        return "redirect:/historico";
+    }
 
     /* =====================================
        SALVAR JUSTIFICATIVA DO SUPERVISOR

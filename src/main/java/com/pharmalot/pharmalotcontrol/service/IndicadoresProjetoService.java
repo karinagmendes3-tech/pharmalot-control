@@ -1,119 +1,109 @@
 package com.pharmalot.pharmalotcontrol.service;
 
 import com.pharmalot.pharmalotcontrol.model.HistoricoProducao;
+import com.pharmalot.pharmalotcontrol.model.OpcoesProducao;
 import com.pharmalot.pharmalotcontrol.model.SemanaProjeto;
 import com.pharmalot.pharmalotcontrol.repository.ProducaoInfoTeutoRepository;
 import org.springframework.stereotype.Service;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.function.Predicate;
 
 @Service
 public class IndicadoresProjetoService {
-    private static final String SEM_AVALIACAO = "Sem avaliação";
     private static final DateTimeFormatter DATA_BR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private final ProducaoInfoTeutoRepository infoTeuto;
-
-    public IndicadoresProjetoService(ProducaoInfoTeutoRepository infoTeuto) {
-        this.infoTeuto = infoTeuto;
-    }
+    public IndicadoresProjetoService(ProducaoInfoTeutoRepository infoTeuto) { this.infoTeuto = infoTeuto; }
 
     public Resumo resumir(List<HistoricoProducao> historico, LocalDate inicio, LocalDate fim,
                           Predicate<ProducaoReal> corresponde) {
+        // A planilha InfoTeuto é a única fonte do denominador e da semana de produção.
         var porOp = new LinkedHashMap<String, ProducaoReal>();
-        // O histórico chega do mais recente ao mais antigo. Uma nova data corrige a semana da OP.
-        for (var registro : historico) {
-            if (registro.getDataProducao() != null && !chave(registro.getLoteNaAtualizacao()).isEmpty()) {
-                String op = chave(registro.getOrdemProducao().getNumeroOp());
-                porOp.putIfAbsent(op, new ProducaoReal(registro.getLoteNaAtualizacao(),
-                        registro.getCodigoProdutoNaAtualizacao(), registro.getProdutoNaAtualizacao(),
-                        registro.getDataProducao(), null, null, null));
-            }
-        }
-
         for (var base : infoTeuto.findAll()) {
+            String op = chave(base.getNumeroOp());
+            if (op.isEmpty() || base.getDataProducao() == null) continue;
             var dados = new ProducaoReal(base.getLote(), base.getCodigoProduto(), base.getDescricaoProduto(),
                     base.getDataProducao(), base.getSituacao(), base.getCausa(), base.getMaquina());
-            porOp.merge(chave(base.getNumeroOp()), dados, ProducaoReal::comAvaliacao);
+            porOp.merge(op, dados, (a,b) -> b.data().isBefore(a.data()) ? b : a);
         }
 
-        var porSemana = new TreeMap<Integer, Map<ChaveLote, ProducaoReal>>();
-        for (var lote : porOp.values()) {
-            Integer semana = SemanaProjeto.numero(lote.data());
-            if (semana != null && (inicio == null || !lote.data().isBefore(inicio))
-                    && (fim == null || !lote.data().isAfter(fim)) && corresponde.test(lote)) {
-                var chave = new ChaveLote(chave(lote.codigoProduto()), chave(lote.lote()));
-                porSemana.computeIfAbsent(semana, n -> new LinkedHashMap<>())
-                        .merge(chave, lote, (primeiro, atual) ->
-                                primeiro.situacao() == null ? atual : primeiro);
-            }
+        // Considera a atualização efetiva mais recente. Desempate: instante de gravação e ID.
+        var recentes = new HashMap<String, HistoricoProducao>();
+        Comparator<HistoricoProducao> ordem = Comparator
+                .comparing(HistoricoProducao::getDataExibicao, Comparator.nullsFirst(Comparator.<LocalDate>naturalOrder()))
+                .thenComparing(HistoricoProducao::getDataHoraRegistro, Comparator.nullsFirst(Comparator.<LocalDateTime>naturalOrder()))
+                .thenComparing(HistoricoProducao::getId, Comparator.nullsFirst(Comparator.<Long>naturalOrder()));
+        for (var registro : historico) {
+            if (registro.getOrdemProducao() == null || registro.getDataExibicao() == null) continue;
+            if (registro.getDataExibicao().isAfter(OpcoesProducao.hoje())) continue;
+            String op = chave(registro.getOrdemProducao().getNumeroOp());
+            recentes.merge(op, registro, (a,b) -> ordem.compare(a,b) >= 0 ? a : b);
         }
-
-        var situacoes = new TreeMap<String, Integer>();
+        var contagens = new TreeMap<Integer, int[]>();
         var causas = new TreeMap<String, Integer>();
         var maquinas = new TreeMap<String, Integer>();
-        var semanas = porSemana.entrySet().stream().map(grupo -> {
-            int finalizados = 0;
-            int outros = 0;
-            int semAvaliacao = 0;
-            for (var lote : grupo.getValue().values()) {
-                String situacao = lote.situacao();
-                situacoes.merge(Objects.requireNonNullElse(situacao, SEM_AVALIACAO), 1, Integer::sum);
-                if (situacao == null) {
-                    semAvaliacao++;
-                } else if ("FINALIZADO".equalsIgnoreCase(situacao)) {
-                    finalizados++;
-                } else {
-                    outros++;
-                    somar(causas, lote.causa());
+        int[] total = new int[4];
+        if (inicio != null && fim != null && inicio.isAfter(fim))
+            return new Resumo(List.of(), 0, 0, 0, 0, causas, maquinas);
+        LocalDate hoje = OpcoesProducao.hoje();
+        for (var entrada : porOp.entrySet()) {
+            var lote = entrada.getValue();
+            Integer semana = SemanaProjeto.numero(lote.data());
+            if (semana == null || lote.data().isAfter(hoje) || (inicio != null && lote.data().isBefore(inicio))
+                    || (fim != null && lote.data().isAfter(fim)) || !corresponde.test(lote)) continue;
+            var registro = recentes.get(entrada.getKey());
+            String status = "";
+            if (registro != null) {
+                String loteRegistro = registro.getLoteNaAtualizacao() == null ?
+                        registro.getOrdemProducao().getLote() : registro.getLoteNaAtualizacao();
+                if (chave(lote.lote()).equals(chave(loteRegistro))) {
+                    status = OpcoesProducao.opcao(OpcoesProducao.STATUS, registro.getStatusProcesso());
                 }
-                somar(maquinas, lote.maquina());
             }
-            int n = grupo.getKey();
-            return new Semana(n, SemanaProjeto.segunda(n).format(DATA_BR),
-                    SemanaProjeto.segunda(n).plusDays(6).format(DATA_BR), finalizados, outros, semAvaliacao);
-        }).toList();
-
-        return new Resumo(semanas, situacoes, causas, maquinas);
-    }
-
-    private static void somar(Map<String, Integer> contagem, String valor) {
-        if (valor != null && !valor.isBlank() && !"-".equals(valor)) {
-            contagem.merge(valor.strip(), 1, Integer::sum);
+            int indice = switch (status) {
+                case "Em andamento" -> 0;
+                case "Concluído" -> 1;
+                case "Interrompido" -> 2;
+                default -> 3;
+            };
+            contagens.computeIfAbsent(semana, n -> new int[4])[indice]++;
+            total[indice]++;
+            if (indice == 2 && registro.getMotivoInterrupcao() != null)
+                causas.merge(registro.getMotivoInterrupcao(), 1, Integer::sum);
+            if (lote.maquina() != null && !lote.maquina().isBlank() && !"-".equals(lote.maquina()))
+                maquinas.merge(lote.maquina(), 1, Integer::sum);
         }
-    }
 
+        // Gera também as semanas sem OPs, inclusive a semana corrente.
+        LocalDate primeiroDia = inicio != null && inicio.isAfter(SemanaProjeto.INICIO) ? inicio : SemanaProjeto.INICIO;
+        LocalDate ultimoDia = fim != null && fim.isBefore(hoje) ? fim : hoje;
+        var semanas = new ArrayList<Semana>();
+        if (!primeiroDia.isAfter(ultimoDia)) {
+            for (int n = SemanaProjeto.numero(primeiroDia); n <= SemanaProjeto.numero(ultimoDia); n++) {
+                int[] c = contagens.getOrDefault(n, new int[4]);
+                semanas.add(new Semana(n, SemanaProjeto.segunda(n).format(DATA_BR),
+                        SemanaProjeto.segunda(n).plusDays(6).format(DATA_BR), c[0], c[1], c[2], c[3]));
+            }
+        }
+        return new Resumo(List.copyOf(semanas), total[0], total[1], total[2], total[3], causas, maquinas);
+    }
     private static String chave(String valor) {
         return valor == null ? "" : valor.strip().toUpperCase(Locale.ROOT);
     }
-
-    private record ChaveLote(String produto, String lote) {}
-
     public record ProducaoReal(String lote, String codigoProduto, String descricaoProduto, LocalDate data,
-                               String situacao, String causa, String maquina) {
-        private ProducaoReal comAvaliacao(ProducaoReal base) {
-            boolean mesmoLote = chave(lote).equals(chave(base.lote));
-            return new ProducaoReal(lote, codigoProduto, descricaoProduto, data,
-                    mesmoLote ? base.situacao : null, mesmoLote ? base.causa : null,
-                    mesmoLote ? base.maquina : null);
-        }
-    }
-
-    public record Semana(int numero, String de, String ate, int finalizados, int demais, int semAvaliacao) {
-        public int total() { return finalizados + demais + semAvaliacao; }
+                              String situacao, String causa, String maquina) {}
+    public record Semana(int numero, String de, String ate, int andamento, int concluidos,
+                         int interrompidos, int semStatus) {
+        public int total() { return andamento + concluidos + interrompidos + semStatus; }
+        public double taxa() { return total() == 0 ? 0 : 100.0 * concluidos / total(); }
         public String percentualFinalizados() {
-            int avaliados = finalizados + demais;
-            return avaliados == 0 ? "—" : String.format(Locale.forLanguageTag("pt-BR"), "%.1f%%",
-                    100.0 * finalizados / avaliados);
+            return total() == 0 ? "—" : String.format(Locale.forLanguageTag("pt-BR"), "%.1f%%", taxa());
         }
     }
-
-    public record Resumo(List<Semana> semanas, Map<String, Integer> situacoes,
-                         Map<String, Integer> causas, Map<String, Integer> maquinas) {}
+    public record Resumo(List<Semana> semanas, int andamento, int concluidos, int interrompidos, int semStatus,
+                         Map<String, Integer> causas, Map<String, Integer> maquinas) {
+        public int total() { return andamento + concluidos + interrompidos + semStatus; }
+    }
 }

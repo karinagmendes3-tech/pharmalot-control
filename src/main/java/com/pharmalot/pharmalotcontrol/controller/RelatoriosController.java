@@ -131,12 +131,12 @@ public class RelatoriosController {
         var resumoProjeto = projeto.resumir(registros, inicio, fim, lote ->
                 !intervaloInvalido && correspondeProduto(lote.codigoProduto(), lote.descricaoProduto(), termoProduto)
                         && (tipoLote == TipoLote.TODOS || classificarTipo(lote.descricaoProduto()) == tipoLote));
+        model.addAttribute("resumoProjeto", resumoProjeto);
         model.addAttribute("semanasProjeto", resumoProjeto.semanas());
         model.addAttribute("projetoMaximo", resumoProjeto.semanas().stream()
                 .mapToInt(IndicadoresProjetoService.Semana::total).max().orElse(1));
         model.addAttribute("graficosProjeto", List.of(
-                Grafico.percentual("Situações dos lotes produzidos", resumoProjeto.situacoes()),
-                Grafico.barras("Subprocessos e causas", resumoProjeto.causas()),
+                Grafico.barras("Motivos de interrupção dos lotes", resumoProjeto.causas()),
                 Grafico.barras("Lotes por máquina informada", resumoProjeto.maquinas())
         ));
         model.addAttribute("implantacaoSemanal", implantacao.findAllByOrderBySemanaAsc());

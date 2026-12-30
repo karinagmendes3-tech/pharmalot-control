@@ -45,10 +45,23 @@
                 <tr th:each="conta : ${contas}">
                     <td data-rotulo="Usuário" th:text="${conta.login}"></td>
                     <td data-rotulo="Nome" th:text="${conta.nome}"></td>
-                    <td data-rotulo="Perfil" th:text="${conta.administrador ? 'Administrador' : 'Usuário'}"></td>
+                    <td data-rotulo="Perfil" th:text="${conta.administrador ? 'Administrador' : (conta.supervisor ? 'Supervisor' : 'Usuário')}"></td>
                     <td data-rotulo="Situação" th:text="${conta.excluido ? 'Excluída' : 'Ativa'}"></td>
                     <td data-rotulo="Ações" class="celula-ampla">
                         <div class="acoes-conta" th:if="${!conta.administrador and !conta.excluido}">
+                            <details>
+                                <summary>Alterar perfil</summary>
+                                <form method="post" th:action="@{/usuarios/perfil}">
+                                    <input type="hidden" name="login" th:value="${conta.login}">
+                                    <label>Perfil
+                                        <select name="supervisor">
+                                            <option value="false" th:selected="${!conta.supervisor}">Usuário (assistente)</option>
+                                            <option value="true" th:selected="${conta.supervisor}">Supervisor</option>
+                                        </select>
+                                    </label>
+                                    <button type="submit" class="btn-primary">Salvar perfil</button>
+                                </form>
+                            </details>
                             <details>
                                 <summary>Redefinir senha</summary>
                                 <form method="post" th:action="@{/usuarios/senha}">

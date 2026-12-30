@@ -233,3 +233,10 @@
         width: 100%;
     }
 }
+
+.lotes-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.lotes-fieldset:disabled { opacity: .72; }
+.lotes-campo input[readonly] { background: #edf2f8; color: #456078; }
+.lotes-campo[hidden] { display: none; }
+.lotes-subtitulo { border-top: 1px solid #dae5f1; padding-top: 20px; margin-top: 24px; margin-bottom: 14px; }
+.lotes-instrucao { margin-top: 12px; color: #456078; font-size: .9rem; }

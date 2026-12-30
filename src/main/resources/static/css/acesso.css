@@ -144,3 +144,28 @@
     background: #fff0f1;
     color: #902535;
 }
+
+/* Identidade visual do Opcenter / eTOP, adaptada para desktop e celular. */
+.acesso { background: radial-gradient(ellipse at 10% 0%, #dbeefa 0%, #f3f8fc 45%, #fff 100%); }
+.acesso-layout { max-width: 520px; background: #fff; border: 1px solid #dce7f0; border-radius: 24px; overflow: hidden; box-shadow: 0 18px 55px #12385b16; }
+.acesso-marcas { grid-template-columns: 1fr 1fr; justify-items: start; gap: 20px; padding: 24px 28px; }
+.marca-teuto { max-width: 108px; }
+.marca-etop { max-width: 132px; justify-self: end; }
+.acesso-faixa { background: linear-gradient(125deg, #07274e 0%, #0b5080 63%, #138eae 100%); border-radius: 0 0 34px 0; padding: 30px 28px 36px; }
+.acesso-faixa strong { font-size: clamp(2.6rem,9vw,3.7rem); letter-spacing: -.05em; }
+.acesso-faixa p { font-size: 1rem; }
+.acesso-conta { padding: 28px 28px 34px; }
+.acesso-formulario h1 { font-size: 1.85rem; }
+.acesso-formulario header p { margin-bottom: 22px; }
+.acesso-senha { position: relative; }
+.acesso-senha input { padding-right: 85px; }
+.acesso-senha #mostrar-senha { position: absolute; right: 7px; top: 4px; background: transparent; color: #075b86; font-size: .82rem; min-height: 40px; margin: 0; padding: 0 8px; }
+.acesso-formulario button[type="submit"] { background: linear-gradient(120deg,#0b4077,#087ca3); }
+@media (max-width: 480px) {
+    .acesso { padding: 14px 12px; }
+    .acesso-marcas { padding: 18px 20px; }
+    .marca-teuto { max-width: 87px; }
+    .marca-etop { max-width: 112px; }
+    .acesso-faixa { padding: 26px 20px 30px; }
+    .acesso-conta { padding: 24px 20px 28px; }
+}

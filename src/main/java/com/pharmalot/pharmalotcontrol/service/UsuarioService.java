@@ -74,6 +74,13 @@ public class UsuarioService implements UserDetailsService {
     }
 
     @Transactional
+    public void definirSupervisor(String login, boolean supervisor, String administrador) {
+        Usuario conta = contaGerenciavel(login);
+        conta.definirSupervisor(supervisor);
+        auditoria.registrar(administrador, "Perfil alterado", conta.getLogin() + (supervisor ? " · Supervisor" : " · Usuário"));
+    }
+
+    @Transactional
     public void redefinirSenha(String login, String senha, String confirmacao, String administrador) {
         Usuario conta = contaGerenciavel(login);
         validarSenha(senha);

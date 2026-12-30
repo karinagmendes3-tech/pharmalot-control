@@ -24,8 +24,8 @@
     <section class="acesso-conta" aria-labelledby="acesso-titulo">
         <div class="acesso-formulario">
             <header>
-                <h1 id="acesso-titulo">Entrar</h1>
-                <p>Acesse com seu usuário e senha.</p>
+                <h1 id="acesso-titulo">Bem-vindo!</h1>
+                <p>Entre com sua conta para continuar.</p>
             </header>
 
             <p class="acesso-mensagem erro" th:if="${param.error}" role="alert">Usuário ou senha inválidos.</p>
@@ -38,12 +38,25 @@
                 <input id="usuario-acesso" name="username" type="text" autocomplete="username" required>
 
                 <label for="senha-acesso">Senha</label>
-                <input id="senha-acesso" name="password" type="password" autocomplete="current-password" required>
+                <div class="acesso-senha">
+                    <input id="senha-acesso" name="password" type="password" autocomplete="current-password" required>
+                    <button type="button" id="mostrar-senha" aria-controls="senha-acesso" aria-pressed="false">Mostrar</button>
+                </div>
 
                 <button type="submit">Entrar</button>
             </form>
         </div>
     </section>
 </main>
+<script>
+    const senha = document.getElementById('senha-acesso');
+    const mostrar = document.getElementById('mostrar-senha');
+    mostrar.addEventListener('click', () => {
+        const visivel = senha.type === 'password';
+        senha.type = visivel ? 'text' : 'password';
+        mostrar.textContent = visivel ? 'Ocultar' : 'Mostrar';
+        mostrar.setAttribute('aria-pressed', String(visivel));
+    });
+</script>
 </body>
 </html>

@@ -2,6 +2,9 @@ package com.pharmalot.pharmalotcontrol.service;
 
 import com.pharmalot.pharmalotcontrol.model.HistoricoProducao;
 import com.pharmalot.pharmalotcontrol.model.OpBase;
+import com.pharmalot.pharmalotcontrol.model.OpcoesProducao;
+import java.util.LinkedHashMap;
+import org.springframework.transaction.annotation.Isolation;
 import com.pharmalot.pharmalotcontrol.model.OrdemProducao;
 import com.pharmalot.pharmalotcontrol.repository.HistoricoProducaoRepository;
 import com.pharmalot.pharmalotcontrol.repository.OrdemProducaoRepository;
@@ -44,7 +47,7 @@ public class ProducaoService {
     public Optional<OrdemProducao> buscarPorOp(String numeroOp) {
 
         Optional<OrdemProducao> ordemExistente =
-                ordemRepository.findByNumeroOp(numeroOp);
+                ordemRepository.findByNumeroOpIgnoreCase(numeroOp.strip());
 
         if (ordemExistente.isPresent()) {
             return ordemExistente;
@@ -113,61 +116,82 @@ public class ProducaoService {
        SALVAR OP
     ===================================== */
 
-    @Transactional
-    public OrdemProducao salvarAtualizacao(OrdemProducao ordem, String etapa, String statusProcesso,
-                                           Integer quantidadeDesvios, String operador, String observacao, LocalDate dataProducao) {
+    public List<OrdemProducao> buscarPorLote(String lote) {
+        var resultados = new LinkedHashMap<String, OrdemProducao>();
+        ordemRepository.findByLoteIgnoreCaseOrderByNumeroOpAsc(lote).forEach(o ->
+                resultados.put(o.getNumeroOp().toUpperCase(Locale.ROOT), o));
+        opBaseService.buscarPorLote(lote).forEach(o -> buscarPorOp(o.getOp()).ifPresent(ordem ->
+                resultados.putIfAbsent(ordem.getNumeroOp().toUpperCase(Locale.ROOT), ordem)));
+        infoTeuto.findByLoteIgnoreCaseOrderByNumeroOpAsc(lote).forEach(o -> buscarPorOp(o.getNumeroOp()).ifPresent(ordem ->
+                resultados.putIfAbsent(ordem.getNumeroOp().toUpperCase(Locale.ROOT), ordem)));
+        return List.copyOf(resultados.values());
+    }
+
+    public Integer desviosImportados(String op) {
+        return opBaseService.buscarPorOp(op).map(OpBase::getQuantidadeDesvios).orElse(null);
+    }
+
+    @Transactional(isolation = Isolation.SERIALIZABLE)
+    public OrdemProducao salvarAtualizacao(String numeroOp, String codigo, String descricao, String lote,
+            String statusOp, String etapa, String status, String motivo, String operador,
+            String observacao, LocalDate dataAtualizacao) {
+        String op = textoObrigatorio(numeroOp, "Número da OP", 64).toUpperCase(Locale.ROOT);
+        String statusCanonico = OpcoesProducao.exigir(OpcoesProducao.STATUS, status, "Selecione o status do processo.");
+        String etapaCanonica = OpcoesProducao.exigir(OpcoesProducao.ETAPAS, etapa, "Selecione a etapa.");
+        String motivoCanonico = "Interrompido".equals(statusCanonico)
+                ? OpcoesProducao.exigir(OpcoesProducao.MOTIVOS, motivo, "Selecione o motivo da interrupção.") : null;
+        String statusOpCanonico = OpcoesProducao.exigir(OpcoesProducao.STATUS_OP, statusOp, "Selecione o status da OP.");
+        if (dataAtualizacao == null || dataAtualizacao.isAfter(OpcoesProducao.hoje()))
+            throw new IllegalArgumentException("Informe uma data de atualização até hoje.");
+        if (observacao != null && observacao.strip().length() > 255)
+            throw new IllegalArgumentException("A observação pode ter até 255 caracteres.");
+        // Reconsulta o banco no momento da gravação. Campos conhecidos nunca são sobrescritos pelo formulário.
+        OrdemProducao ordem = buscarPorOp(op).orElseGet(() -> {
+            var nova = new OrdemProducao();
+            nova.setNumeroOp(op);
+            nova.setCodigoProduto(textoObrigatorio(codigo, "Código do produto", 255));
+            nova.setDescricaoProduto(textoObrigatorio(descricao, "Descrição do produto", 255));
+            nova.setLote(textoObrigatorio(lote, "Lote", 255));
+            nova.setOrigemDados("MANUAL");
+            return nova;
+        });
+        ordem.setStatusOp(statusOpCanonico);
+        if (ordem.getDataCriacao() == null) ordem.setDataCriacao(OpcoesProducao.agora());
         OrdemProducao salva = ordemRepository.save(ordem);
-        var registro = registrarEtapa(salva, etapa, statusProcesso, quantidadeDesvios, operador, observacao, dataProducao);
+        var registro = new HistoricoProducao();
+        registro.setOrdemProducao(salva);
+        registro.setEtapa(etapaCanonica);
+        registro.setStatusProcesso(statusCanonico);
+        registro.setMotivoInterrupcao(motivoCanonico);
+        registro.setQuantidadeDesvios(desviosImportados(op));
+        registro.setOperador(operador);
+        registro.setObservacao(observacao == null ? null : observacao.strip());
+        registro.setDataHoraRegistro(OpcoesProducao.agora());
+        registro.setDataAtualizacao(dataAtualizacao);
+        registro.registrarDataProducao(infoTeuto.findById(op)
+                .map(com.pharmalot.pharmalotcontrol.model.ProducaoInfoTeuto::getDataProducao).orElse(null), salva);
+        historicoRepository.save(registro);
         auditoria.registrar(operador, "Lote atualizado", "OP %s · Lote %s · Registro %s · %s"
-                .formatted(salva.getNumeroOp(), salva.getLote(), registro.getId(), statusProcesso));
+                .formatted(salva.getNumeroOp(), salva.getLote(), registro.getId(), statusCanonico));
         return salva;
     }
 
-    private HistoricoProducao registrarEtapa(
-            OrdemProducao ordem,
-            String etapa,
-            String statusProcesso,
-            Integer quantidadeDesvios,
-            String operador,
-            String observacao, LocalDate dataProducao) {
-
-        HistoricoProducao historico =
-                new HistoricoProducao();
-
-        historico.setOrdemProducao(
-                ordem
-        );
-
-        historico.setEtapa(
-                etapa
-        );
-
-        historico.setStatusProcesso(
-                statusProcesso
-        );
-
-        historico.setQuantidadeDesvios(
-                quantidadeDesvios
-        );
-
-        historico.setOperador(
-                operador
-        );
-
-        historico.setObservacao(
-                observacao
-        );
-
-        historico.setDataHoraRegistro(
-                LocalDateTime.now()
-        );
-
-        historico.registrarDataProducao(dataProducao, ordem);
-        return historicoRepository.save(
-                historico
-        );
+    private static String textoObrigatorio(String valor, String campo, int limite) {
+        if (valor == null || valor.isBlank() || valor.strip().length() > limite)
+            throw new IllegalArgumentException("Informe " + campo + " (até " + limite + " caracteres).");
+        return valor.strip();
     }
 
+    @Transactional
+    public void validarRegistro(Long id, String usuario) {
+        var registro = historicoRepository.bloquearPorId(id)
+                .orElseThrow(() -> new IllegalArgumentException("Registro não encontrado."));
+        if (OpcoesProducao.opcao(OpcoesProducao.STATUS, registro.getStatusProcesso()).isEmpty())
+            throw new IllegalArgumentException("Este registro usa um status antigo e não pode ser validado.");
+        registro.validar(usuario);
+        auditoria.registrar(usuario, "Status validado", "OP %s · Registro %s"
+                .formatted(registro.getOrdemProducao().getNumeroOp(), id));
+    }
 
     /* =====================================
        HISTÓRICO DE UMA OP

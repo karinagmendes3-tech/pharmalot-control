@@ -53,6 +53,35 @@ public class HistoricoProducao {
     @Column(name = "produto_na_atualizacao")
     private String produtoNaAtualizacao;
 
+    @Column(name = "data_atualizacao")
+    private LocalDate dataAtualizacao;
+
+    @Column(name = "motivo_interrupcao")
+    private String motivoInterrupcao;
+
+    @Column(name = "validado_por")
+    private String validadoPor;
+
+    @Column(name = "validado_em")
+    private LocalDateTime validadoEm;
+
+    public LocalDate getDataAtualizacao() { return dataAtualizacao; }
+    public void setDataAtualizacao(LocalDate data) { dataAtualizacao = data; }
+    // Registros anteriores à melhoria não tinham uma data de atualização separada.
+    public LocalDate getDataExibicao() {
+        return dataAtualizacao != null ? dataAtualizacao :
+                (dataHoraRegistro == null ? null : dataHoraRegistro.toLocalDate());
+    }
+    public String getMotivoInterrupcao() { return motivoInterrupcao; }
+    public void setMotivoInterrupcao(String motivo) { motivoInterrupcao = motivo; }
+    public String getValidadoPor() { return validadoPor; }
+    public LocalDateTime getValidadoEm() { return validadoEm; }
+    public void validar(String usuario) {
+        if (validadoEm != null) throw new IllegalStateException("Registro já validado.");
+        validadoPor = usuario;
+        validadoEm = OpcoesProducao.agora();
+    }
+
     public LocalDate getDataProducao() { return dataProducao; }
     public String getLoteNaAtualizacao() { return loteNaAtualizacao; }
     public String getCodigoProdutoNaAtualizacao() { return codigoProdutoNaAtualizacao; }

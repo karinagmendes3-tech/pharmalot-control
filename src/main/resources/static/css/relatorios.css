@@ -214,3 +214,21 @@
         text-align: left;
     }
 }
+
+.report-principais { grid-template-columns: repeat(4,minmax(0,1fr)); margin-top: 18px; gap: 12px; }
+.report-principais .report-panel { border-top: 4px solid #163b66; padding: 16px; }
+.report-principais .andamento { border-top-color: #286bc0; }
+.report-principais .concluido { border-top-color: #17815f; }
+.report-principais .interrompido { border-top-color: #c14b53; }
+.report-principais dt { font-size: .87rem; color: #456078; }
+.report-principais dd { font-size: clamp(1.5rem,3vw,2.2rem); }
+.report-week-table { overflow-x: auto; }
+.report-week { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.report-week th,.report-week td { text-align: left; padding: 12px 9px; border-bottom: 1px solid #dde5ef; }
+.report-week th { background: #f4f7fb; color: #183153; }
+.report-graficos-semana { margin-bottom: 20px; }
+.report-graficos-semana canvas { display: block; width: 100%; height: 220px; }
+.report-secundario { margin: 24px 0; }
+.report-secundario summary { cursor: pointer; color: #164c87; font-weight: 650; }
+.report-secundario .report-charts { margin-top: 16px; }
+@media(max-width:900px) { .report-principais { grid-template-columns: repeat(2,minmax(0,1fr)); } }

@@ -20,6 +20,10 @@ public class Usuario {
     @Column(nullable = false)
     private boolean administrador;
 
+    // Nullable para preservar compatibilidade com contas cadastradas anteriormente.
+    @Column(name = "supervisor")
+    private Boolean supervisor;
+
     @Column(name = "primeiro_acesso_concluido_em")
     private Instant primeiroAcessoConcluidoEm;
 
@@ -42,6 +46,11 @@ public class Usuario {
     public String getLogin() { return login; }
     public String getNome() { return nome; }
     public String getSenhaHash() { return senhaHash; }
+    public boolean isSupervisor() { return Boolean.TRUE.equals(supervisor); }
+    public void definirSupervisor(boolean valor) {
+        supervisor = valor;
+        revisaoSenha = UUID.randomUUID().toString();
+    }
     public boolean isAdministrador() { return administrador; }
 
     public boolean isPrimeiroAcessoPendente() {

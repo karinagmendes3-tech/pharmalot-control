@@ -1,0 +1,48 @@
+package com.pharmalot.pharmalotcontrol;
+import java.util.*;
+import java.time.*;
+import org.thymeleaf.context.*;
+import org.thymeleaf.linkbuilder.StandardLinkBuilder;
+import org.thymeleaf.templateresolver.FileTemplateResolver;
+import org.thymeleaf.spring6.SpringTemplateEngine;
+import com.pharmalot.pharmalotcontrol.model.*;
+import com.pharmalot.pharmalotcontrol.service.IndicadoresProjetoService;
+public final class CenariosPaginas {
+ public static void main(String[] args) { executar(); }
+ public static void executar() {
+  var engine=new SpringTemplateEngine();
+  var resolver=new FileTemplateResolver();
+  resolver.setPrefix("src/main/resources/templates/");
+  resolver.setSuffix(".html");resolver.setTemplateMode("HTML");resolver.setCharacterEncoding("UTF-8");
+  engine.setTemplateResolver(resolver);
+  engine.setLinkBuilder(new StandardLinkBuilder(){
+   @Override protected String computeContextPath(IExpressionContext context,String base,Map<String,Object> parameters){return "";}
+  });
+  var c=new Context(Locale.forLanguageTag("pt-BR"));
+  c.setVariable("administrador",true);
+  c.setVariable("etapas",OpcoesProducao.ETAPAS); c.setVariable("statusProcessos",OpcoesProducao.STATUS);
+  c.setVariable("statusOrdens",OpcoesProducao.STATUS_OP); c.setVariable("motivos",OpcoesProducao.MOTIVOS);
+  c.setVariable("hoje",OpcoesProducao.hoje());
+  var ordem=new OrdemProducao();
+  c.setVariable("ordem",ordem);
+  engine.process("producao",c); System.out.println("producao inicial OK");
+  ordem.setNumeroOp("200"); ordem.setLote("001"); ordem.setCodigoProduto("3"); ordem.setDescricaoProduto("Produto teste");
+  c.setVariable("encontrada",true); c.setVariable("statusSelecionado","Interrompido"); c.setVariable("motivoSelecionado","ERRO NO SISTEMA");
+  String html=engine.process("producao",c); if(!html.contains("readonly"))throw new AssertionError();
+  System.out.println("producao encontrada OK");
+  var r=new HistoricoProducao();r.setOrdemProducao(ordem);r.setDataAtualizacao(LocalDate.of(2026,8,3));r.setStatusProcesso("Interrompido");r.setMotivoInterrupcao("ERRO NO SISTEMA");r.setEtapa("Envase");r.setOperador("teste");
+  c.setVariable("registros",List.of(r)); c.setVariable("podeValidar",true);
+  engine.process("historico",c);System.out.println("historico OK");
+  var semana=new IndicadoresProjetoService.Semana(1,"03/08/2026","09/08/2026",1,2,3,4);
+  c.setVariable("resumoProjeto",new IndicadoresProjetoService.Resumo(List.of(semana),1,2,3,4,Map.of(),Map.of()));
+  c.setVariable("semanasProjeto",List.of(semana));c.setVariable("graficosProjeto",List.of());
+  c.setVariable("graficos",List.of());c.setVariable("implantacaoSemanal",List.of());c.setVariable("totalOps",0);
+  c.setVariable("intervaloInvalido",false);c.setVariable("tipoLote","TODOS");
+  engine.process("relatorios",c);System.out.println("relatorios OK");
+  var conta=new Usuario("teste","Teste","hash",false);
+  c.setVariable("contas",List.of(conta));c.setVariable("eventos",new org.springframework.data.domain.SliceImpl<>(List.of()));
+  engine.process("usuarios",c);System.out.println("usuarios OK");
+  c.setVariable("param",Map.of("error",false,"logout",false,"senhaAlterada",false,"sessaoEncerrada",false));
+  engine.process("login",c);System.out.println("login OK");
+ }
+}

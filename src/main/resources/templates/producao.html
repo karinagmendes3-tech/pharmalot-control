@@ -1,190 +1,70 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Atualização lotes - Controle de Lotes Opcenter</title>
-    <link rel="stylesheet" href="/css/dashboard.css">
-    <link rel="stylesheet" href="/css/producao.css">
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Atualização de lotes - Opcenter</title>
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+    <link rel="stylesheet" th:href="@{/css/producao.css}">
 </head>
 <body>
 <div class="dashboard">
     <aside th:replace="~{fragmentos/menu :: menu('producao')}"></aside>
-
     <main class="main-content lotes">
-        <header class="page-header">
-            <h1>Atualização lotes</h1>
-            <p>Localize uma ordem de produção e registre a etapa do lote.</p>
-        </header>
-
-        <div class="lotes-aviso lotes-sucesso" role="status" th:if="${sucesso}">
-            <strong th:text="${sucesso}"></strong>
-            <a href="/historico">Ver lotes atualizados</a>
-        </div>
+        <header class="page-header"><h1>Atualização de lotes</h1><p>Localize uma ordem de produção e registre a etapa do lote.</p></header>
+        <div class="lotes-aviso lotes-sucesso" role="status" th:if="${sucesso}"><strong th:text="${sucesso}"></strong><a th:href="@{/historico}">Ver lotes atualizados</a></div>
         <p class="lotes-aviso lotes-pendente" role="alert" th:if="${registroErro}" th:text="${registroErro}"></p>
-
-        <section class="lotes-painel" aria-labelledby="buscar-titulo">
-            <h2 id="buscar-titulo">Buscar OP ou lote</h2>
-            <form action="/producao/buscar" method="get" class="lotes-busca">
-                <div class="lotes-campo">
-                    <label for="tipoBusca">Buscar por</label>
-                    <select id="tipoBusca" name="tipoBusca">
-                        <option value="op" th:selected="${tipoBusca != 'lote'}">OP</option>
-                        <option value="lote" th:selected="${tipoBusca == 'lote'}">Lote</option>
-                    </select>
-                </div>
-                <div class="lotes-campo">
-                    <label for="numeroOpBusca">Número da OP ou lote</label>
-                    <input id="numeroOpBusca" name="numeroOp" type="text" required autocomplete="off"
-                           autocapitalize="none"
-                           th:value="${termoBusca != null ? termoBusca : (ordem != null ? ordem.numeroOp : '')}">
-                </div>
-                <button type="submit" class="btn-primary lotes-botao">Buscar</button>
+        <section class="lotes-painel">
+            <h2>Buscar OP ou lote</h2>
+            <form th:action="@{/producao/buscar}" method="get" class="lotes-busca">
+                <div class="lotes-campo"><label for="tipoBusca">Buscar por</label><select id="tipoBusca" name="tipoBusca"><option value="op" th:selected="${tipoBusca != 'lote'}">OP</option><option value="lote" th:selected="${tipoBusca == 'lote'}">Lote</option></select></div>
+                <div class="lotes-campo"><label for="numeroOpBusca">Número da OP ou lote</label><input id="numeroOpBusca" name="numeroOp" required maxlength="255" autocomplete="off" th:value="${termoBusca}" placeholder="Digite o número"></div>
+                <button class="btn-primary lotes-botao">Buscar</button>
             </form>
             <div class="lotes-resultados" th:if="${opsDoLote != null}">
-                <p class="lotes-aviso lotes-pendente" role="status" th:if="${opsDoLote.isEmpty()}">
-                    Nenhuma OP foi encontrada para esse lote na base importada.
-                </p>
-                <ul th:unless="${opsDoLote.isEmpty()}" aria-label="Ordens de produção encontradas">
-                    <li th:each="opLote : ${opsDoLote}">
-                        <a th:href="@{/producao/buscar(numeroOp=${opLote.op})}">
-                            <strong th:text="|OP ${opLote.op}|"></strong>
-                            <span th:text="|${opLote.descricaoProduto} · ${opLote.statusOp}|"></span>
-                            <span class="lotes-seta" aria-hidden="true">→</span>
-                        </a>
-                    </li>
-                </ul>
+                <p>Este lote possui mais de uma OP. Selecione a correspondente.</p>
+                <ul><li th:each="opLote : ${opsDoLote}"><a th:href="@{/producao/buscar(numeroOp=${opLote.numeroOp})}"><strong th:text="|OP ${opLote.numeroOp}|"></strong><span th:text="${opLote.descricaoProduto}"></span><span class="lotes-seta" aria-hidden="true">→</span></a></li></ul>
             </div>
         </section>
-
-        <section class="lotes-painel" th:if="${ordem != null}" aria-labelledby="registro-titulo">
-            <div class="lotes-op">
-                <h2 id="registro-titulo" th:text="|Registrar etapa da OP ${ordem.numeroOp}|">Registrar etapa</h2>
-                <span class="lotes-selo" th:if="${baseOpcenter != null}">Encontrada no Opcenter</span>
-            </div>
-            <p class="lotes-aviso lotes-pendente" role="status" th:if="${encontrada == false}">
-                OP não encontrada na base. Preencha os dados da ordem manualmente.
-            </p>
-            <dl class="lotes-resumo" th:if="${encontrada}">
-                <div><dt>Lote</dt><dd th:text="${ordem.lote ?: '—'}"></dd></div>
-                <div><dt>Produto</dt><dd th:text="${ordem.descricaoProduto ?: '—'}"></dd></div>
-                <div><dt>Status da OP</dt><dd th:text="${ordem.statusOp ?: '—'}"></dd></div>
-            </dl>
-
-            <details class="lotes-detalhes" th:if="${baseOpcenter != null or (etapasOpcenter != null and !etapasOpcenter.isEmpty())}">
-                <summary>Dados do Opcenter</summary>
-                <dl class="lotes-resumo" th:if="${baseOpcenter != null}">
-                    <div><dt>Lote importado</dt><dd th:text="${baseOpcenter.lote}"></dd></div>
-                    <div><dt>Status importado</dt><dd th:text="${baseOpcenter.statusOp}"></dd></div>
-                    <div><dt>Desvios na OP</dt><dd th:text="${baseOpcenter.quantidadeDesvios}"></dd></div>
-                </dl>
-                <p th:if="${etapasOpcenter.isEmpty()}">Nenhuma etapa consta na última exportação desta OP.</p>
-                <ul class="lotes-etapas" th:unless="${etapasOpcenter.isEmpty()}">
-                    <li th:each="processo : ${etapasOpcenter}">
-                        <strong th:text="${processo.etapa}"></strong>
-                        <span th:text="|${processo.status} · ${processo.desvios} desvios|"></span>
-                    </li>
-                </ul>
-            </details>
-
+        <section class="lotes-painel">
+            <div class="lotes-op"><h2>Dados da ordem de produção</h2><span class="lotes-selo" th:if="${encontrada == true}">OP encontrada · Dados protegidos</span></div>
+            <p class="lotes-aviso lotes-pendente" th:if="${encontrada == false}">Não encontrada. Informe os dados manualmente para cadastrar uma nova OP.</p>
             <form th:action="@{/producao/salvar}" method="post" class="lotes-formulario">
-                <input type="hidden" name="numeroOp" th:value="${ordem.numeroOp}">
-                <details class="lotes-detalhes" th:open="${encontrada == false}">
-                    <summary>Editar dados da ordem</summary>
+                <fieldset th:disabled="${encontrada == null}" class="lotes-fieldset">
                     <div class="lotes-campos">
-                        <div class="lotes-campo">
-                            <label for="codigoProduto">Código do produto</label>
-                            <input id="codigoProduto" name="codigoProduto" th:value="${ordem.codigoProduto}">
-                        </div>
-                        <div class="lotes-campo">
-                            <label for="descricaoProduto">Descrição do produto</label>
-                            <input id="descricaoProduto" name="descricaoProduto" th:value="${ordem.descricaoProduto}">
-                        </div>
-                        <div class="lotes-campo">
-                            <label for="lote">Lote</label>
-                            <input id="lote" name="lote" th:value="${ordem.lote}">
-                        </div>
-                        <div class="lotes-campo">
-                            <label for="statusOp">Status da OP</label>
-                            <input id="statusOp" name="statusOp" th:value="${ordem.statusOp}">
-                        </div>
+                        <div class="lotes-campo"><label for="numeroOp">Número da OP</label><input id="numeroOp" name="numeroOp" required maxlength="64" th:readonly="${encontrada == true}" th:value="${ordem.numeroOp}"></div>
+                        <div class="lotes-campo"><label for="codigoProduto">Código do produto</label><input id="codigoProduto" name="codigoProduto" th:required="${encontrada == false}" maxlength="255" th:readonly="${encontrada == true}" th:value="${ordem.codigoProduto}"></div>
+                        <div class="lotes-campo"><label for="descricaoProduto">Descrição do produto</label><input id="descricaoProduto" name="descricaoProduto" th:required="${encontrada == false}" maxlength="255" th:readonly="${encontrada == true}" th:value="${ordem.descricaoProduto}"></div>
+                        <div class="lotes-campo"><label for="lote">Lote</label><input id="lote" name="lote" th:required="${encontrada == false}" maxlength="255" th:readonly="${encontrada == true}" th:value="${ordem.lote}"></div>
+                        <div class="lotes-campo"><label for="statusOp">Status da OP</label><select id="statusOp" name="statusOp" required><option value="">Selecione</option><option th:each="s : ${statusOrdens}" th:value="${s}" th:text="${s}" th:selected="${s == statusOpSelecionado}"></option></select></div>
+                        <div class="lotes-campo"><label for="desvios">Quantidade de desvios (importada)</label><input id="desvios" readonly th:value="${desviosImportados}" placeholder="Sem informação"></div>
                     </div>
-                </details>
-
-                <div class="lotes-campos lotes-etapa-formulario">
-                    <div class="lotes-campo">
-                        <label for="etapa">Etapa</label>
-                        <select id="etapa" name="etapa" required>
-                            <option value="" th:if="${etapasOpcenter == null or etapasOpcenter.size() != 1}">Selecione a etapa</option>
-                            <optgroup label="Etapas do Opcenter" th:if="${etapasOpcenter != null and !etapasOpcenter.isEmpty()}">
-                                <option th:each="processo : ${etapasOpcenter}"
-                                        th:value="${processo.etapa}"
-                                        th:data-desvios="${processo.desvios}"
-                                        th:text="|${processo.etapa} — ${processo.status}|"></option>
-                            </optgroup>
-                            <optgroup label="Etapas de produção">
-                                <option>Pesagem</option>
-                                <option>Manipulação</option>
-                                <option>Compressão</option>
-                                <option>Revestimento</option>
-                                <option>Acondicionamento</option>
-                            </optgroup>
-                        </select>
+                    <h2 class="lotes-subtitulo">Etapa produtiva</h2>
+                    <div class="lotes-campos lotes-etapa-formulario">
+                        <div class="lotes-campo"><label for="etapa">Etapa</label><select id="etapa" name="etapa" required><option value="">Selecione</option><option th:each="e : ${etapas}" th:value="${e}" th:text="${e}" th:selected="${e == etapaSelecionada}"></option></select></div>
+                        <div class="lotes-campo"><label for="statusProcesso">Status do processo</label><select id="statusProcesso" name="statusProcesso" required><option value="">Selecione</option><option th:each="s : ${statusProcessos}" th:value="${s}" th:text="${s}" th:selected="${s == statusSelecionado}"></option></select></div>
+                        <div class="lotes-campo" id="motivoCampo" th:hidden="${statusSelecionado != 'Interrompido'}"><label for="motivoInterrupcao">Motivo da interrupção</label><select id="motivoInterrupcao" name="motivoInterrupcao" th:required="${statusSelecionado == 'Interrompido'}" th:disabled="${statusSelecionado != 'Interrompido'}"><option value="">Selecione o motivo</option><option th:each="m : ${motivos}" th:value="${m}" th:text="${m}" th:selected="${m == motivoSelecionado}"></option></select></div>
+                        <div class="lotes-campo"><label for="dataAtualizacao">Data da atualização</label><input type="date" id="dataAtualizacao" name="dataAtualizacao" required th:max="${hoje}" th:value="${dataSelecionada != null ? dataSelecionada : hoje}"></div>
+                        <div class="lotes-campo lotes-linha"><label for="observacao">Observação ou motivo do abandono do lote <span>(opcional)</span></label><textarea id="observacao" name="observacao" rows="3" maxlength="255" th:text="${observacao}"></textarea></div>
                     </div>
-                    <div class="lotes-campo">
-                        <label for="statusProcesso">Status do processo</label>
-                        <select id="statusProcesso" name="statusProcesso" required>
-                            <option value="">Selecione o status</option>
-                            <option>Em andamento</option>
-                            <option>Concluído</option>
-                            <option>Abandonado</option>
-                            <option>Interrompido</option>
-                        </select>
-                    </div>
-                    <div class="lotes-campo">
-                        <label for="quantidadeDesvios">Quantidade de desvios</label>
-                        <input id="quantidadeDesvios" name="quantidadeDesvios" type="number" min="0" step="1" value="0"
-                               inputmode="numeric">
-                    </div>
-                    <div class="lotes-campo">
-                        <label for="dataProducao">Data real de produção ou embalagem</label>
-                        <input type="date" id="dataProducao" name="dataProducao" th:value="${dataProducao}"
-                               th:data-inicio-projeto="${inicioProjeto}" aria-describedby="semanaDaProducao">
-                        <output id="semanaDaProducao" for="dataProducao"
-                                th:text="${dataProducao == null ? 'Informe a data para ver a semana.' :
-                                    (semanaProjeto == null ? 'Antes da Semana 1' : 'Semana ' + semanaProjeto)}"></output>
-                    </div>
-                    <div class="lotes-campo lotes-linha">
-                        <label for="observacao">Observação ou motivo <span>(opcional)</span></label>
-                        <textarea id="observacao" name="observacao" rows="3"></textarea>
-                    </div>
-                </div>
-                <div class="lotes-acoes">
-                    <button type="submit" class="btn-primary lotes-botao">Salvar registro</button>
-                </div>
+                    <div class="lotes-acoes"><button type="submit" class="btn-primary lotes-botao">Salvar registro</button></div>
+                </fieldset>
             </form>
+            <p th:if="${encontrada == null}" class="lotes-instrucao">Busque uma OP ou lote acima para habilitar o preenchimento.</p>
         </section>
     </main>
 </div>
 <script>
-    const etapaSelecionada = document.getElementById('etapa');
-    const campoDesvios = document.getElementById('quantidadeDesvios');
-    if (etapaSelecionada && campoDesvios) {
-        const preencherDesvios = () => {
-            campoDesvios.value = etapaSelecionada.selectedOptions[0]?.dataset.desvios ?? '0';
-        };
-        etapaSelecionada.addEventListener('change', preencherDesvios);
-        preencherDesvios();
+    const status = document.getElementById('statusProcesso');
+    const motivo = document.getElementById('motivoInterrupcao');
+    function ajustarMotivo() {
+        const interrompido = status.value === 'Interrompido';
+        document.getElementById('motivoCampo').hidden = !interrompido;
+        motivo.required = interrompido;
+        motivo.disabled = !interrompido;
+        if (!interrompido) motivo.value = '';
     }
-    const dataReal = document.getElementById('dataProducao');
-    if (dataReal) {
-        const semana = document.getElementById('semanaDaProducao');
-        dataReal.addEventListener('input', () => {
-            const dias = (Date.parse(dataReal.value) - Date.parse(dataReal.dataset.inicioProjeto)) / 86400000;
-            semana.textContent = !dataReal.value ? 'Informe a data para ver a semana.'
-                : dias < 0 ? 'Antes da Semana 1' : 'Semana ' + (Math.floor(dias / 7) + 1);
-        });
-    }
+    status.addEventListener('change', ajustarMotivo);
+    ajustarMotivo();
 </script>
 </body>
 </html>
