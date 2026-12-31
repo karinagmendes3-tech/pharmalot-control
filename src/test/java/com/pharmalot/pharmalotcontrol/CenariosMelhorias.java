@@ -32,6 +32,11 @@ public final class CenariosMelhorias {
 
     public static void executar() {
         LocalDate dia = LocalDate.of(2026,8,3);
+        conferir(SemanaProjeto.numero(dia)==1 && SemanaProjeto.numero(dia.plusDays(6))==1
+                && SemanaProjeto.numero(dia.plusDays(7))==2 && SemanaProjeto.numero(dia.minusDays(1))==null,
+                "Limites das semanas do projeto");
+        conferir(LeituraFotoOpService.extrairCandidatos("OP 606786 lote 12345678 OP 606786 / 012345")
+                .equals(List.of("606786", "012345")), "OCR: seis dígitos exatos, preserva zeros, elimina duplicidade");
         var info = repositorio(ProducaoInfoTeutoRepository.class, (m,a) -> switch(m) {
             case "findAll" -> List.of(new ProducaoInfoTeuto("100","P","Produto","L",dia),
                     new ProducaoInfoTeuto("101","P","Produto","L",dia.plusDays(1)),
@@ -71,7 +76,7 @@ public final class CenariosMelhorias {
         });
         var hist = repositorio(HistoricoProducaoRepository.class, (m,a) -> switch(m) {
             case "save" -> { var h=(HistoricoProducao)a[0]; registros.add(h); yield h; }
-            case "bloquearPorId" -> Optional.of(registros.getFirst());
+            case "bloquearPorId", "findById" -> Optional.of(registros.getFirst());
             default -> throw new AssertionError(m);
         });
         var audit = new AuditoriaService(repositorio(EventoAuditoriaRepository.class,(m,a)->a[0]));
@@ -94,10 +99,37 @@ public final class CenariosMelhorias {
         conferir(registros.getFirst().getValidadoPor().equals("supervisor") && registros.getFirst().getValidadoEm()!=null, "Validação auditada");
         try { servico.validarRegistro(1L,"outro"); throw new AssertionError("Validação duplicada"); }
         catch(IllegalStateException esperado) { conferir(registros.getFirst().getValidadoPor().equals("supervisor"),"Validação preservada"); }
+        int antes = registros.size();
+        servico.atualizarDoHistorico(1L,"200","","","","Fechado","Envase","Concluído","",
+                "assistente","Nova atualização",dia.plusDays(2));
+        conferir(registros.size()==antes+1 && registros.getFirst().getStatusProcesso().equals("Interrompido")
+                && registros.getFirst().getValidadoEm()!=null && registros.getLast().getValidadoEm()==null
+                && registros.getLast().getStatusProcesso().equals("Concluído") && registros.getLast().getSemanaAtualizacao()==1,
+                "Atualizar pelo lápis preserva original e cria nova validação pendente");
+        try {
+            servico.atualizarDoHistorico(1L,"999","","","","Fechado","Envase","Concluído","",
+                    "assistente","",dia.plusDays(2));
+            throw new AssertionError("OP incompatível");
+        } catch(IllegalArgumentException esperado) { conferir(registros.size()==antes+1,"Sem alterar registro de outra OP"); }
         var importada = servico.salvarAtualizacao("300","X","X","X","Fechado","Flexografia",
                 "Concluído","","assistente","",dia);
         conferir(importada.getCodigoProduto().equals("COD") && importada.getLote().equals("LT-300")
                 && registros.getLast().getQuantidadeDesvios()==4, "Proteção e desvios da base importada");
+        var relatorios = new com.pharmalot.pharmalotcontrol.controller.RelatoriosController(
+                repositorio(OpBaseRepository.class,(m,a)->List.of()),
+                repositorio(OpcenterEtapaRepository.class,(m,a)->List.of()),
+                repositorio(HistoricoProducaoRepository.class,(m,a)->List.of()),
+                indicadores, repositorio(ImplantacaoSemanalRepository.class,(m,a)->List.of()));
+        var model = new org.springframework.ui.ExtendedModelMap();
+        relatorios.relatorios(null,null,"",
+                com.pharmalot.pharmalotcontrol.controller.RelatoriosController.TipoLote.TODOS, 1, model);
+        var resumo = (IndicadoresProjetoService.Resumo)model.get("resumoProjeto");
+        conferir(resumo.total()==3 && resumo.semanas().size()==1 && resumo.semanas().getFirst().numero()==1,
+                "Filtro de semana aplicado ao total e ao gráfico");
+        relatorios.relatorios(dia.plusDays(7),null,"",
+                com.pharmalot.pharmalotcontrol.controller.RelatoriosController.TipoLote.TODOS, 1, model);
+        conferir(Boolean.TRUE.equals(model.get("intervaloInvalido")) &&
+                ((IndicadoresProjetoService.Resumo)model.get("resumoProjeto")).total()==0, "Intervalo incompatível com semana");
         var usuario = new Usuario("teste","Teste","hash",false);
         conferir(new UsuarioAutenticado(usuario).getAuthorities().stream().noneMatch(a->a.getAuthority().equals("ROLE_SUPERVISOR")), "Assistente sem perfil");
         usuario.definirSupervisor(true);

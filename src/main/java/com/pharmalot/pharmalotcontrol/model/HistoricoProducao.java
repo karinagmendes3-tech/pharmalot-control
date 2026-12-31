@@ -72,6 +72,9 @@ public class HistoricoProducao {
         return dataAtualizacao != null ? dataAtualizacao :
                 (dataHoraRegistro == null ? null : dataHoraRegistro.toLocalDate());
     }
+    public Integer getSemanaAtualizacao() {
+        return SemanaProjeto.numero(getDataExibicao());
+    }
     public String getMotivoInterrupcao() { return motivoInterrupcao; }
     public void setMotivoInterrupcao(String motivo) { motivoInterrupcao = motivo; }
     public String getValidadoPor() { return validadoPor; }

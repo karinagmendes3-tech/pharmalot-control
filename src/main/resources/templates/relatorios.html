@@ -12,9 +12,9 @@
     <aside th:replace="~{fragmentos/menu :: menu('relatorios')}"></aside>
 
     <main class="main-content">
-        <header>
-            <h1>Indicadores</h1>
-            <p>Acompanhe as OPs produzidas e os status registrados no sistema.</p>
+        <header class="report-cabecalho">
+            <div><h1>Indicadores</h1><p>Acompanhe as OPs produzidas e os status registrados no sistema.</p></div>
+            <button id="exportarPdf" class="btn-primary" type="button">Exportar para PDF</button>
         </header>
 
         <dl class="report-totals report-principais">
@@ -34,13 +34,27 @@
                     <option value="SEM_CLASSIFICACAO" th:selected="${tipoLote == 'SEM_CLASSIFICACAO'}">Sem classificação</option>
                 </select>
             </label>
+            <label>Semana do projeto
+                <select name="semana" id="semanaRelatorio">
+                    <option value="">Todas</option>
+                    <option th:each="s : ${semanasFiltro}" th:value="${s.numero}" th:text="${s.rotulo}" th:selected="${s.numero == semanaSelecionada}"></option>
+                </select>
+            </label>
             <label>Data inicial <input type="date" name="inicio" th:value="${inicio}"></label>
             <label>Data final <input type="date" name="fim" th:value="${fim}"></label>
             <label>Produto <input name="produto" th:value="${produto}" placeholder="Código ou descrição"></label>
             <button type="submit" class="btn-primary">Filtrar</button>
             <a href="/relatorios">Limpar</a>
         </form>
-        <p th:if="${intervaloInvalido}" role="alert">A data inicial precisa ser anterior ou igual à data final.</p>
+        <p th:if="${intervaloInvalido}" role="alert" class="alert-error">A semana ou o intervalo informado é inválido. Verifique se as datas coincidem com a semana escolhida.</p>
+        <p class="report-recorte">
+            <strong>Recorte:</strong>
+            <span th:text="${semanaSelecionada == null ? 'Todas as semanas' : 'Semana ' + semanaSelecionada}"></span>
+            <span th:if="${inicioEfetivo != null}" th:text="| · de ${#temporals.format(inicioEfetivo,'dd/MM/yyyy')}|"></span>
+            <span th:if="${fimEfetivo != null}" th:text="| · até ${#temporals.format(fimEfetivo,'dd/MM/yyyy')}|"></span>
+            <span th:text="| · Tipo: ${tipoLote == 'ACABADO' ? 'Acabado' : (tipoLote == 'SEMIACABADO' ? 'Semiacabado' : (tipoLote == 'SEM_CLASSIFICACAO' ? 'Sem classificação' : 'Todos'))}|"></span>
+            <span th:if="${produto != null and !produto.isBlank()}" th:text="| · Produto: ${produto}|"></span>
+        </p>
 
         <section class="report-projeto" aria-labelledby="projeto-titulo">
             <h2 id="projeto-titulo">Semanas do projeto · Produção real</h2>
@@ -190,6 +204,39 @@
     }
     function redesenhar() { desenhar('graficoVolume', false); desenhar('graficoTaxa', true); }
     redesenhar(); window.addEventListener('resize', redesenhar);
+
+    document.getElementById('semanaRelatorio').addEventListener('change', e => {
+        // Uma nova semana começa com intervalos de data livres; o usuário pode refiná-los depois.
+        if (e.target.value) {
+            document.querySelector('[name="inicio"]').value = '';
+            document.querySelector('[name="fim"]').value = '';
+        }
+    });
+    const detalhes = [...document.querySelectorAll('.report-secundario')];
+    let estados = [];
+    window.addEventListener('beforeprint', () => {
+        estados = detalhes.map(d => d.open);
+        detalhes.forEach(d => d.open = true);
+        redesenhar();
+    });
+    window.addEventListener('afterprint', () => {
+        detalhes.forEach((d,i) => d.open = estados[i] ?? d.open);
+        redesenhar();
+    });
+    document.getElementById('exportarPdf').addEventListener('click', () => {
+        const formulario = document.querySelector('.report-filters');
+        // Não exportar um recorte diferente do que os controles mostram.
+        const enviados = new URLSearchParams(location.search);
+        const dados = new FormData(formulario);
+        for (const [nome, valor] of dados) {
+            const anterior = enviados.get(nome) ?? (nome === 'tipoLote' ? 'TODOS' : '');
+            if (valor !== anterior) {
+                alert('Aplique os filtros antes de exportar o relatório.');
+                return;
+            }
+        }
+        window.print();
+    });
 </script>
 </body>
 </html>

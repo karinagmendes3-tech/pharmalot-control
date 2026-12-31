@@ -240,3 +240,17 @@
 .lotes-campo[hidden] { display: none; }
 .lotes-subtitulo { border-top: 1px solid #dae5f1; padding-top: 20px; margin-top: 24px; margin-bottom: 14px; }
 .lotes-instrucao { margin-top: 12px; color: #456078; font-size: .9rem; }
+
+.lotes-busca { grid-template-columns: minmax(85px,.32fr) minmax(0,1fr) auto auto; }
+.lotes-camera { min-height:46px; padding: 8px 12px; border:1px solid #a8bbcf; border-radius:8px; color:#123b7a; background:#eef5ff; font:inherit; font-weight:600; cursor:pointer; }
+.lotes-camera:disabled { opacity:.5; cursor:wait; }
+.lotes-foto { margin-top:12px; border:1px solid #dae5f1; border-radius:9px; padding:12px; background:#f4f8ff; }
+.lotes-foto [hidden],.lotes-foto[hidden] { display:none !important; }
+#confirmarFoto { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:10px; }
+#opReconhecida { padding:9px; border:1px solid #a8bbcf; border-radius:8px; min-height:44px; min-width:120px; }
+#semanaAtualizacao {font-size:.85rem;}
+@media(max-width:700px) {
+ .lotes-busca { grid-template-columns:1fr 1fr; }
+ .lotes-busca .lotes-campo {grid-column:1/-1;}
+ .lotes-busca .lotes-botao,.lotes-camera {width:100%;}
+}

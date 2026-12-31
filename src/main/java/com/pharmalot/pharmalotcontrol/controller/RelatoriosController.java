@@ -1,6 +1,8 @@
 package com.pharmalot.pharmalotcontrol.controller;
 
 import com.pharmalot.pharmalotcontrol.model.OpBase;
+import com.pharmalot.pharmalotcontrol.model.SemanaProjeto;
+import com.pharmalot.pharmalotcontrol.model.OpcoesProducao;
 import com.pharmalot.pharmalotcontrol.repository.OpBaseRepository;
 import com.pharmalot.pharmalotcontrol.repository.OpcenterEtapaRepository;
 import com.pharmalot.pharmalotcontrol.repository.HistoricoProducaoRepository;
@@ -42,18 +44,30 @@ public class RelatoriosController {
                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fim,
                              @RequestParam(defaultValue = "") String produto,
                              @RequestParam(name = "tipoLote", defaultValue = "TODOS") TipoLote tipoLote,
+                             @RequestParam(required = false) Integer semana,
                              Model model) {
         model.addAttribute("inicio", inicio);
         model.addAttribute("fim", fim);
         model.addAttribute("produto", produto);
         model.addAttribute("tipoLote", tipoLote.name());
-        boolean intervaloInvalido = inicio != null && fim != null && inicio.isAfter(fim);
+        model.addAttribute("semanaSelecionada", semana);
+        model.addAttribute("semanasFiltro", SemanaProjeto.periodos());
+        Integer semanaAtual = SemanaProjeto.numero(OpcoesProducao.hoje());
+        boolean semanaInvalida = semana != null && (semana < 1 || semanaAtual == null || semana > semanaAtual);
+        LocalDate semanaInicio = semana == null || semanaInvalida ? null : SemanaProjeto.segunda(semana);
+        LocalDate semanaFim = semanaInicio == null ? null : semanaInicio.plusDays(6);
+        final LocalDate inicioEfetivo = semanaInicio == null || inicio != null && inicio.isAfter(semanaInicio) ? inicio : semanaInicio;
+        final LocalDate fimEfetivo = semanaFim == null || fim != null && fim.isBefore(semanaFim) ? fim : semanaFim;
+        boolean intervaloInvalido = semanaInvalida || inicioEfetivo != null && fimEfetivo != null && inicioEfetivo.isAfter(fimEfetivo);
+        model.addAttribute("inicioEfetivo", inicioEfetivo);
+        model.addAttribute("fimEfetivo", fimEfetivo);
+        model.addAttribute("inicioProjeto", SemanaProjeto.INICIO);
         model.addAttribute("intervaloInvalido", intervaloInvalido);
 
         var base = ordens.findAll();
         String termoProduto = chave(produto);
         var filtradas = base.stream()
-                .filter(op -> !intervaloInvalido && corresponde(op, inicio, fim, termoProduto))
+                .filter(op -> !intervaloInvalido && corresponde(op, inicioEfetivo, fimEfetivo, termoProduto))
                 .filter(op -> tipoLote == TipoLote.TODOS || classificarTipo(op.getDescricaoProduto()) == tipoLote)
                 .toList();
         var numeros = filtradas.stream().map(OpBase::getOp).map(RelatoriosController::chave)
@@ -128,7 +142,8 @@ public class RelatoriosController {
                 Grafico.barras("OPs em andamento por etapa", porEtapa),
                 Grafico.barras("Justificativas registradas para abandonos", justificativas)
         ));
-        var resumoProjeto = projeto.resumir(registros, inicio, fim, lote ->
+        var resumoProjeto = projeto.resumir(registros, intervaloInvalido ? OpcoesProducao.hoje().plusDays(1) : inicioEfetivo,
+                intervaloInvalido ? OpcoesProducao.hoje() : fimEfetivo, lote ->
                 !intervaloInvalido && correspondeProduto(lote.codigoProduto(), lote.descricaoProduto(), termoProduto)
                         && (tipoLote == TipoLote.TODOS || classificarTipo(lote.descricaoProduto()) == tipoLote));
         model.addAttribute("resumoProjeto", resumoProjeto);

@@ -176,6 +176,28 @@ public class ProducaoService {
         return salva;
     }
 
+    public Optional<HistoricoProducao> buscarRegistro(Long id) {
+        return historicoRepository.findById(id);
+    }
+
+    // A atualização é um novo evento. O registro anterior (inclusive a validação) permanece intacto.
+    @Transactional(isolation = Isolation.SERIALIZABLE)
+    public OrdemProducao atualizarDoHistorico(Long id, String numeroOp, String codigo, String descricao, String lote,
+            String statusOp, String etapa, String status, String motivo, String operador,
+            String observacao, LocalDate dataAtualizacao) {
+        var anterior = historicoRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Registro não encontrado."));
+        if (numeroOp == null || !anterior.getOrdemProducao().getNumeroOp().equalsIgnoreCase(numeroOp.strip()))
+            throw new IllegalArgumentException("A OP deve corresponder ao registro selecionado.");
+        if (dataAtualizacao == null || anterior.getDataExibicao() != null && dataAtualizacao.isBefore(anterior.getDataExibicao()))
+            throw new IllegalArgumentException("A nova data não pode ser anterior à atualização selecionada.");
+        var salva = salvarAtualizacao(numeroOp, codigo, descricao, lote, statusOp, etapa, status, motivo, operador,
+                observacao, dataAtualizacao);
+        auditoria.registrar(operador, "Atualização a partir do histórico", "OP %s · Registro de origem %s"
+                .formatted(salva.getNumeroOp(), id));
+        return salva;
+    }
+
     private static String textoObrigatorio(String valor, String campo, int limite) {
         if (valor == null || valor.isBlank() || valor.strip().length() > limite)
             throw new IllegalArgumentException("Informe " + campo + " (até " + limite + " caracteres).");

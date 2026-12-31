@@ -2,6 +2,7 @@ package com.pharmalot.pharmalotcontrol.controller;
 
 import com.pharmalot.pharmalotcontrol.model.HistoricoProducao;
 import com.pharmalot.pharmalotcontrol.model.OpcoesProducao;
+import com.pharmalot.pharmalotcontrol.model.SemanaProjeto;
 import jakarta.servlet.http.HttpServletRequest;
 import com.pharmalot.pharmalotcontrol.service.ProducaoService;
 
@@ -42,6 +43,7 @@ public class HistoricoController {
         );
 
         model.addAttribute("etapas", OpcoesProducao.ETAPAS);
+        model.addAttribute("semanasFiltro", SemanaProjeto.periodos());
         model.addAttribute("statusProcessos", OpcoesProducao.STATUS);
         model.addAttribute("podeValidar", request.isUserInRole("ADMIN") || request.isUserInRole("SUPERVISOR"));
         return "historico";

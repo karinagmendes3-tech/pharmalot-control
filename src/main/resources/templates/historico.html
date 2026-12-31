@@ -17,6 +17,7 @@
             <div class="history-filters">
                 <label>Status do processo<select data-filter="status"><option value="">Todos</option><option th:each="s : ${statusProcessos}" th:text="${s}" th:value="${s}"></option></select></label>
                 <label>Data da atualização<input type="date" data-filter="data"></label>
+                <label>Semana<select data-filter="semana"><option value="">Todas</option><option th:each="s : ${semanasFiltro}" th:text="${s.rotulo}" th:value="${s.numero}"></option></select></label>
                 <label>OP<input type="search" data-filter="op" placeholder="Número da OP"></label>
                 <label>Produto<input type="search" data-filter="produto" placeholder="Código ou descrição"></label>
                 <label>Lote<input type="search" data-filter="lote" placeholder="Número do lote"></label>
@@ -27,11 +28,13 @@
         <p class="history-panel" id="semRegistros" th:hidden="${!#lists.isEmpty(registros)}">Nenhum registro encontrado.</p>
         <div class="history-panel history-table-wrapper" th:unless="${#lists.isEmpty(registros)}">
             <table class="history-table tabela-cartoes" id="historicoTabela">
-                <thead><tr><th>Data</th><th>OP</th><th>Produto</th><th>Lote</th><th>Etapa</th><th>Status</th><th>Motivo da interrupção</th><th>Desvios</th><th>Operador</th><th>Observação</th><th>Validação</th></tr></thead>
+                <thead><tr><th scope="col" aria-label="Editar">Editar</th><th>Data</th><th>Semana</th><th>OP</th><th>Produto</th><th>Lote</th><th>Etapa</th><th>Status</th><th>Motivo da interrupção</th><th>Desvios</th><th>Operador</th><th>Observação</th><th>Validação</th></tr></thead>
                 <tbody>
                 <tr th:each="r : ${registros}"
-                    th:attr="data-data=${r.dataExibicao},data-op=${r.ordemProducao.numeroOp},data-produto=|${r.codigoProdutoNaAtualizacao ?: r.ordemProducao.codigoProduto ?: ''} ${r.produtoNaAtualizacao ?: r.ordemProducao.descricaoProduto ?: ''}|,data-lote=${r.loteNaAtualizacao ?: r.ordemProducao.lote},data-etapa=${r.etapa},data-status=${r.statusProcesso}">
+                    th:attr="data-data=${r.dataExibicao},data-semana=${r.semanaAtualizacao},data-op=${r.ordemProducao.numeroOp},data-produto=|${r.codigoProdutoNaAtualizacao ?: r.ordemProducao.codigoProduto ?: ''} ${r.produtoNaAtualizacao ?: r.ordemProducao.descricaoProduto ?: ''}|,data-lote=${r.loteNaAtualizacao ?: r.ordemProducao.lote},data-etapa=${r.etapa},data-status=${r.statusProcesso}">
+                    <td data-rotulo="Editar"><a class="history-editar" th:href="@{/producao/editar(historicoId=${r.id})}" th:attr="aria-label=|Atualizar OP ${r.ordemProducao.numeroOp}|" title="Atualizar lote">✎</a></td>
                     <td data-rotulo="Data" th:text="${r.dataExibicao == null ? '—' : #temporals.format(r.dataExibicao, 'dd/MM/yyyy')}"></td>
+                    <td data-rotulo="Semana" th:text="${r.semanaAtualizacao == null ? '—' : r.semanaAtualizacao}"></td>
                     <td data-rotulo="OP" th:text="${r.ordemProducao.numeroOp}"></td>
                     <td data-rotulo="Produto" th:text="${r.produtoNaAtualizacao ?: r.ordemProducao.descricaoProduto ?: '—'}"></td>
                     <td data-rotulo="Lote" th:text="${r.loteNaAtualizacao ?: r.ordemProducao.lote ?: '—'}"></td>

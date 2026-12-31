@@ -232,3 +232,34 @@
 .report-secundario summary { cursor: pointer; color: #164c87; font-weight: 650; }
 .report-secundario .report-charts { margin-top: 16px; }
 @media(max-width:900px) { .report-principais { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+
+.report-cabecalho {display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;}
+.report-cabecalho #exportarPdf {margin:0;min-height:44px;}
+.report-recorte {font-size:.88rem;color:#456078;margin:12px 0;line-height:1.5;overflow-wrap:anywhere;}
+.report-filters label {min-width:0;flex:1 1 145px;font-size:.86rem;}
+.report-filters select,.report-filters input {width:100%;min-width:0;font:inherit;}
+.report-filters #semanaRelatorio {max-width:100%;}
+.report-filters .btn-primary {margin:0;}
+@media print {
+ @page {size:A4 landscape;margin:12mm;}
+ * {-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+ body {background:white;}
+ .dashboard.relatorios {display:block;min-height:0;}
+ .relatorios .sidebar,.report-filters,#exportarPdf,.report-atalho {display:none!important;}
+ .relatorios .main-content {padding:0;width:100%;max-width:none;}
+ .report-cabecalho p {margin-bottom:8px;}
+ .report-principais {grid-template-columns:repeat(4,minmax(0,1fr));}
+ .report-panel {box-shadow:none;padding:12px;}
+ .report-week-table,.report-implantacao-tabela {overflow:visible;}
+ .report-semanas,.report-implantacao {break-inside:auto;}
+ .report-graficos-semana,.report-principais,.report-charts .report-panel {break-inside:avoid;}
+ .report-graficos-semana {grid-template-columns:repeat(2,minmax(0,1fr));}
+ .relatorios .tabela-cartoes {display:table;width:100%;table-layout:fixed;background:white;}
+ .relatorios .tabela-cartoes thead {position:static;display:table-header-group;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal;}
+ .relatorios .tabela-cartoes tbody {display:table-row-group;}
+ .relatorios .tabela-cartoes tr {display:table-row;break-inside:avoid;}
+ .relatorios .tabela-cartoes td,.relatorios .tabela-cartoes th {display:table-cell;overflow-wrap:anywhere;padding:6px;font-size:10px;}
+ .relatorios .tabela-cartoes td::before {content:none;}
+ .report-note {font-size:11px;}
+ .report-secundario summary {font-weight:bold;}
+}

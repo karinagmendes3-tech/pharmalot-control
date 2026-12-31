@@ -23,6 +23,7 @@ public class ProducaoController {
         model.addAttribute("statusOrdens", OpcoesProducao.STATUS_OP);
         model.addAttribute("motivos", OpcoesProducao.MOTIVOS);
         model.addAttribute("hoje", OpcoesProducao.hoje());
+        model.addAttribute("inicioProjeto", SemanaProjeto.INICIO);
     }
 
     @GetMapping("/producao")
@@ -74,8 +75,29 @@ public class ProducaoController {
         model.addAttribute("desviosImportados", encontrada ? producaoService.desviosImportados(ordem.getNumeroOp()) : null);
     }
 
+    @GetMapping("/producao/editar")
+    public String editarRegistro(@RequestParam Long historicoId, Model model, RedirectAttributes mensagem) {
+        var registro = producaoService.buscarRegistro(historicoId);
+        if (registro.isEmpty()) {
+            mensagem.addFlashAttribute("erro", "Registro não encontrado.");
+            return "redirect:/historico";
+        }
+        var anterior = registro.get();
+        preencher(anterior.getOrdemProducao(), true, model);
+        model.addAttribute("historicoOrigem", historicoId);
+        model.addAttribute("termoBusca", anterior.getOrdemProducao().getNumeroOp());
+        model.addAttribute("etapaSelecionada", anterior.getEtapa());
+        model.addAttribute("statusSelecionado", OpcoesProducao.opcao(OpcoesProducao.STATUS, anterior.getStatusProcesso()));
+        model.addAttribute("motivoSelecionado", anterior.getMotivoInterrupcao());
+        model.addAttribute("observacao", anterior.getObservacao());
+        model.addAttribute("dataSelecionada", OpcoesProducao.hoje());
+        model.addAttribute("dataMinima", anterior.getDataExibicao());
+        return "producao";
+    }
+
     @PostMapping("/producao/salvar")
     public String salvarRegistro(@RequestParam String numeroOp,
+            @RequestParam(required = false) Long historicoOrigem,
             @RequestParam(defaultValue = "") String codigoProduto,
             @RequestParam(defaultValue = "") String descricaoProduto,
             @RequestParam(defaultValue = "") String lote,
@@ -85,6 +107,12 @@ public class ProducaoController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataAtualizacao,
             Principal principal, Model model, RedirectAttributes mensagem) {
         try {
+            if (historicoOrigem != null) {
+                producaoService.atualizarDoHistorico(historicoOrigem, numeroOp, codigoProduto, descricaoProduto, lote,
+                        statusOp, etapa, statusProcesso, motivoInterrupcao, principal.getName(), observacao, dataAtualizacao);
+                mensagem.addFlashAttribute("sucesso", "Nova atualização salva. A versão anterior foi preservada.");
+                return "redirect:/historico";
+            }
             var salva = producaoService.salvarAtualizacao(numeroOp, codigoProduto, descricaoProduto, lote,
                     statusOp, etapa, statusProcesso, motivoInterrupcao, principal.getName(), observacao, dataAtualizacao);
             mensagem.addFlashAttribute("sucesso", "Registro salvo com sucesso.");
@@ -105,6 +133,9 @@ public class ProducaoController {
             model.addAttribute("motivoSelecionado", motivoInterrupcao);
             model.addAttribute("observacao", observacao);
             model.addAttribute("dataSelecionada", dataAtualizacao);
+            model.addAttribute("historicoOrigem", historicoOrigem);
+            if (historicoOrigem != null) producaoService.buscarRegistro(historicoOrigem)
+                    .ifPresent(r -> model.addAttribute("dataMinima", r.getDataExibicao()));
             return "producao";
         }
     }
