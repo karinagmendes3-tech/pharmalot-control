@@ -30,16 +30,19 @@ public final class CenariosPaginas {
   engine.process("producao",c); System.out.println("producao inicial OK");
   ordem.setNumeroOp("200"); ordem.setLote("001"); ordem.setCodigoProduto("3"); ordem.setDescricaoProduto("Produto teste");
   c.setVariable("encontrada",true); c.setVariable("statusSelecionado","Interrompido"); c.setVariable("motivoSelecionado","ERRO NO SISTEMA");
-  String html=engine.process("producao",c); if(!html.contains("readonly"))throw new AssertionError();
+  String html=engine.process("producao",c); if(!html.contains("readonly") || !html.contains("id=\"anexarEvidencia\"") || !html.contains("name=\"fotoEvidencia\""))throw new AssertionError();
   System.out.println("producao encontrada OK");
   c.setVariable("historicoOrigem",1L); c.setVariable("dataMinima",SemanaProjeto.INICIO);
   html=engine.process("producao",c);
   if(!html.contains("name=\"historicoOrigem\"")||!html.contains("foto-op")||!html.contains("semanaAtualizacao"))throw new AssertionError("Edição, foto, semana");
   c.removeVariable("historicoOrigem");
   var r=new HistoricoProducao();r.setOrdemProducao(ordem);r.setDataAtualizacao(LocalDate.of(2026,8,3));r.setStatusProcesso("Interrompido");r.setMotivoInterrupcao("ERRO NO SISTEMA");r.setEtapa("Envase");r.setOperador("teste");
+  try { var campo=HistoricoProducao.class.getDeclaredField("id"); campo.setAccessible(true); campo.set(r,1L); }
+  catch (ReflectiveOperationException e) {throw new AssertionError(e);}
+  c.setVariable("registrosComEvidencia", Set.of(1L));
   c.setVariable("registros",List.of(r)); c.setVariable("podeValidar",true);
   html=engine.process("historico",c);
-  if(!html.contains("data-semana=\"1\"")||!html.contains("/producao/editar"))throw new AssertionError("Histórico: semana e lápis");
+  if(!html.contains("data-semana=\"1\"")||!html.contains("/producao/editar")||!html.contains("/historico/foto/1"))throw new AssertionError("Histórico: semana e lápis");
   System.out.println("historico OK");
   var semana=new IndicadoresProjetoService.Semana(1,"03/08/2026","09/08/2026",1,2,3,4);
   c.setVariable("resumoProjeto",new IndicadoresProjetoService.Resumo(List.of(semana),1,2,3,4,Map.of(),Map.of()));

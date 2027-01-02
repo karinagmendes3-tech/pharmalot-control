@@ -104,23 +104,26 @@ public class ProducaoController {
             @RequestParam String statusOp, @RequestParam String etapa, @RequestParam String statusProcesso,
             @RequestParam(defaultValue = "") String motivoInterrupcao,
             @RequestParam(defaultValue = "") String observacao,
+            @RequestParam(defaultValue = "") String fotoEvidencia,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataAtualizacao,
             Principal principal, Model model, RedirectAttributes mensagem) {
         try {
             if (historicoOrigem != null) {
                 producaoService.atualizarDoHistorico(historicoOrigem, numeroOp, codigoProduto, descricaoProduto, lote,
-                        statusOp, etapa, statusProcesso, motivoInterrupcao, principal.getName(), observacao, dataAtualizacao);
+                        statusOp, etapa, statusProcesso, motivoInterrupcao, principal.getName(), observacao, dataAtualizacao, fotoEvidencia);
                 mensagem.addFlashAttribute("sucesso", "Nova atualização salva. A versão anterior foi preservada.");
                 return "redirect:/historico";
             }
             var salva = producaoService.salvarAtualizacao(numeroOp, codigoProduto, descricaoProduto, lote,
-                    statusOp, etapa, statusProcesso, motivoInterrupcao, principal.getName(), observacao, dataAtualizacao);
+                    statusOp, etapa, statusProcesso, motivoInterrupcao, principal.getName(), observacao, dataAtualizacao, fotoEvidencia);
             mensagem.addFlashAttribute("sucesso", "Registro salvo com sucesso.");
             mensagem.addAttribute("numeroOp", salva.getNumeroOp());
             return "redirect:/producao/buscar";
         } catch (IllegalArgumentException | DataAccessException e) {
-            model.addAttribute("registroErro", e instanceof IllegalArgumentException ? e.getMessage()
-                    : "Não foi possível salvar. Verifique se a OP já foi cadastrada e tente novamente.");
+            String erro = e instanceof IllegalArgumentException ? e.getMessage()
+                    : "Não foi possível salvar. Verifique se a OP já foi cadastrada e tente novamente.";
+            if (!fotoEvidencia.isEmpty()) erro += " Selecione novamente a foto antes de salvar.";
+            model.addAttribute("registroErro", erro);
             var existente = producaoService.buscarPorOp(numeroOp);
             var nova = new OrdemProducao();
             nova.setNumeroOp(numeroOp); nova.setCodigoProduto(codigoProduto);

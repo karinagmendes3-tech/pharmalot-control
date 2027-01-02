@@ -4,6 +4,9 @@ import com.pharmalot.pharmalotcontrol.model.HistoricoProducao;
 import com.pharmalot.pharmalotcontrol.model.OpBase;
 import com.pharmalot.pharmalotcontrol.model.OpcoesProducao;
 import java.util.LinkedHashMap;
+import java.util.Set;
+import com.pharmalot.pharmalotcontrol.model.EvidenciaProducao;
+import com.pharmalot.pharmalotcontrol.repository.EvidenciaProducaoRepository;
 import org.springframework.transaction.annotation.Isolation;
 import com.pharmalot.pharmalotcontrol.model.OrdemProducao;
 import com.pharmalot.pharmalotcontrol.repository.HistoricoProducaoRepository;
@@ -26,17 +29,20 @@ public class ProducaoService {
     private final OpBaseService opBaseService;
     private final AuditoriaService auditoria;
     private final ProducaoInfoTeutoRepository infoTeuto;
+    private final EvidenciaProducaoRepository evidencias;
 
     public ProducaoService(
             OrdemProducaoRepository ordemRepository,
             HistoricoProducaoRepository historicoRepository,
-            OpBaseService opBaseService, AuditoriaService auditoria, ProducaoInfoTeutoRepository infoTeuto) {
+            OpBaseService opBaseService, AuditoriaService auditoria, ProducaoInfoTeutoRepository infoTeuto,
+            EvidenciaProducaoRepository evidencias) {
 
         this.ordemRepository = ordemRepository;
         this.historicoRepository = historicoRepository;
         this.opBaseService = opBaseService;
         this.auditoria = auditoria;
         this.infoTeuto = infoTeuto;
+        this.evidencias = evidencias;
     }
 
 
@@ -135,8 +141,17 @@ public class ProducaoService {
     public OrdemProducao salvarAtualizacao(String numeroOp, String codigo, String descricao, String lote,
             String statusOp, String etapa, String status, String motivo, String operador,
             String observacao, LocalDate dataAtualizacao) {
+        return salvarAtualizacao(numeroOp, codigo, descricao, lote, statusOp, etapa, status, motivo,
+                operador, observacao, dataAtualizacao, null);
+    }
+
+    @Transactional(isolation = Isolation.SERIALIZABLE)
+    public OrdemProducao salvarAtualizacao(String numeroOp, String codigo, String descricao, String lote,
+            String statusOp, String etapa, String status, String motivo, String operador,
+            String observacao, LocalDate dataAtualizacao, String fotoEvidencia) {
         String op = textoObrigatorio(numeroOp, "Número da OP", 64).toUpperCase(Locale.ROOT);
         String statusCanonico = OpcoesProducao.exigir(OpcoesProducao.STATUS, status, "Selecione o status do processo.");
+        byte[] imagem = EvidenciaImagem.preparar(fotoEvidencia, statusCanonico);
         String etapaCanonica = OpcoesProducao.exigir(OpcoesProducao.ETAPAS, etapa, "Selecione a etapa.");
         String motivoCanonico = "Interrompido".equals(statusCanonico)
                 ? OpcoesProducao.exigir(OpcoesProducao.MOTIVOS, motivo, "Selecione o motivo da interrupção.") : null;
@@ -170,9 +185,11 @@ public class ProducaoService {
         registro.setDataAtualizacao(dataAtualizacao);
         registro.registrarDataProducao(infoTeuto.findById(op)
                 .map(com.pharmalot.pharmalotcontrol.model.ProducaoInfoTeuto::getDataProducao).orElse(null), salva);
-        historicoRepository.save(registro);
-        auditoria.registrar(operador, "Lote atualizado", "OP %s · Lote %s · Registro %s · %s"
-                .formatted(salva.getNumeroOp(), salva.getLote(), registro.getId(), statusCanonico));
+        var registroSalvo = historicoRepository.save(registro);
+        if (imagem != null) evidencias.save(new EvidenciaProducao(registroSalvo, imagem));
+        auditoria.registrar(operador, "Lote atualizado", "OP %s · Lote %s · Registro %s · %s%s"
+                .formatted(salva.getNumeroOp(), salva.getLote(), registroSalvo.getId(), statusCanonico,
+                        imagem != null ? " · Evidência fotográfica" : ""));
         return salva;
     }
 
@@ -185,6 +202,14 @@ public class ProducaoService {
     public OrdemProducao atualizarDoHistorico(Long id, String numeroOp, String codigo, String descricao, String lote,
             String statusOp, String etapa, String status, String motivo, String operador,
             String observacao, LocalDate dataAtualizacao) {
+        return atualizarDoHistorico(id, numeroOp, codigo, descricao, lote, statusOp, etapa, status,
+                motivo, operador, observacao, dataAtualizacao, null);
+    }
+
+    @Transactional(isolation = Isolation.SERIALIZABLE)
+    public OrdemProducao atualizarDoHistorico(Long id, String numeroOp, String codigo, String descricao, String lote,
+            String statusOp, String etapa, String status, String motivo, String operador,
+            String observacao, LocalDate dataAtualizacao, String fotoEvidencia) {
         var anterior = historicoRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Registro não encontrado."));
         if (numeroOp == null || !anterior.getOrdemProducao().getNumeroOp().equalsIgnoreCase(numeroOp.strip()))
@@ -192,10 +217,20 @@ public class ProducaoService {
         if (dataAtualizacao == null || anterior.getDataExibicao() != null && dataAtualizacao.isBefore(anterior.getDataExibicao()))
             throw new IllegalArgumentException("A nova data não pode ser anterior à atualização selecionada.");
         var salva = salvarAtualizacao(numeroOp, codigo, descricao, lote, statusOp, etapa, status, motivo, operador,
-                observacao, dataAtualizacao);
+                observacao, dataAtualizacao, fotoEvidencia);
         auditoria.registrar(operador, "Atualização a partir do histórico", "OP %s · Registro de origem %s"
                 .formatted(salva.getNumeroOp(), id));
         return salva;
+    }
+
+    @Transactional(readOnly = true)
+    public Set<Long> registrosComEvidencia() {
+        return Set.copyOf(evidencias.idsComEvidencia());
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<byte[]> buscarEvidencia(Long historicoId) {
+        return evidencias.findByHistorico_Id(historicoId).map(EvidenciaProducao::getImagem);
     }
 
     private static String textoObrigatorio(String valor, String campo, int limite) {

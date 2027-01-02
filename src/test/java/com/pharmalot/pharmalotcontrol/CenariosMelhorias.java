@@ -75,14 +75,48 @@ public final class CenariosMelhorias {
             default -> throw new AssertionError(m);
         });
         var hist = repositorio(HistoricoProducaoRepository.class, (m,a) -> switch(m) {
-            case "save" -> { var h=(HistoricoProducao)a[0]; registros.add(h); yield h; }
+            case "save" -> {
+                var h=(HistoricoProducao)a[0];
+                try { var campo = HistoricoProducao.class.getDeclaredField("id"); campo.setAccessible(true);
+                    campo.set(h, (long) registros.size()+1); } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+                registros.add(h); yield h;
+            }
             case "bloquearPorId", "findById" -> Optional.of(registros.getFirst());
             default -> throw new AssertionError(m);
         });
         var audit = new AuditoriaService(repositorio(EventoAuditoriaRepository.class,(m,a)->a[0]));
-        var servico = new ProducaoService(ordens,hist,new OpBaseService(bases),audit,info);
+        var fotos = new HashMap<Long,EvidenciaProducao>();
+        var evidencias = repositorio(EvidenciaProducaoRepository.class, (m,a) -> switch(m) {
+            case "save" -> { var e=(EvidenciaProducao)a[0]; fotos.put(e.getHistorico().getId(),e); yield e; }
+            case "idsComEvidencia" -> List.copyOf(fotos.keySet());
+            case "findByHistorico_Id" -> Optional.ofNullable(fotos.get(a[0]));
+            default -> throw new AssertionError(m);
+        });
+        var servico = new ProducaoService(ordens,hist,new OpBaseService(bases),audit,info,evidencias);
+        String jpeg;
+        try {
+            var imagem = new java.awt.image.BufferedImage(60,40,java.awt.image.BufferedImage.TYPE_INT_RGB);
+            var buffer = new java.io.ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(imagem,"JPEG",buffer);
+            jpeg = Base64.getEncoder().encodeToString(buffer.toByteArray());
+        } catch (java.io.IOException e) { throw new AssertionError(e); }
+        for (String invalida : List.of("não é uma imagem", Base64.getEncoder().encodeToString(new byte[3]), "A".repeat(1_066_672))) {
+            try { EvidenciaImagem.preparar(invalida,"Interrompido"); throw new AssertionError("Aceitou foto inválida"); }
+            catch (IllegalArgumentException esperado) { }
+        }
+        try {
+            servico.salvarAtualizacao("200","P","Descrição","LOTE-1","Criado","Encapsulamento",
+                    "Concluído","","assistente","",dia,jpeg);
+            throw new AssertionError("Aceitou foto para processo concluído");
+        } catch (IllegalArgumentException esperado) { conferir(registros.isEmpty(), "Nenhum registro indevido"); }
         var salva = servico.salvarAtualizacao("200","P","Descrição","LOTE-1","Criado","Encapsulamento",
-                "Interrompido","ERRO NO SISTEMA","assistente","",dia);
+                "Interrompido","ERRO NO SISTEMA","assistente","",dia,jpeg);
+        conferir(fotos.size()==1 && fotos.get(1L).getHistorico()==registros.getFirst()
+                && servico.registrosComEvidencia().equals(Set.of(1L)), "Foto vinculada ao evento");
+        var historicoController = new com.pharmalot.pharmalotcontrol.controller.HistoricoController(servico);
+        var respostaFoto = historicoController.foto(1L);
+        conferir(respostaFoto.getStatusCode().value()==200 && respostaFoto.getHeaders().getContentType().toString().equals("image/jpeg")
+                && respostaFoto.getBody().length>0 && historicoController.foto(999L).getStatusCode().value()==404, "Rota da foto e ausência");
         conferir(salva.getOrigemDados().equals("MANUAL") && servico.buscarPorLote("LOTE-1").size()==1, "OP manual pesquisável pelo lote");
         servico.salvarAtualizacao("200","ALTERADO","ALTERADO","ALTERADO","Fechado","Envase",
                 "Concluído","ERRO NO SISTEMA","assistente","",dia.plusDays(1));
@@ -106,6 +140,8 @@ public final class CenariosMelhorias {
                 && registros.getFirst().getValidadoEm()!=null && registros.getLast().getValidadoEm()==null
                 && registros.getLast().getStatusProcesso().equals("Concluído") && registros.getLast().getSemanaAtualizacao()==1,
                 "Atualizar pelo lápis preserva original e cria nova validação pendente");
+        conferir(fotos.size()==1 && fotos.containsKey(1L) && servico.buscarEvidencia(3L).isEmpty(),
+                "Foto antiga preservada, não copiada a nova atualização");
         try {
             servico.atualizarDoHistorico(1L,"999","","","","Fechado","Envase","Concluído","",
                     "assistente","",dia.plusDays(2));

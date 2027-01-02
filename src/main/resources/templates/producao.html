@@ -57,7 +57,7 @@
             <div class="lotes-op"><h2 th:text="${historicoOrigem != null ? 'Atualizar registro do histórico' : 'Dados da ordem de produção'}"></h2><span class="lotes-selo" th:if="${encontrada == true}">OP encontrada · Dados protegidos</span></div>
             <p class="lotes-aviso lotes-pendente" th:if="${encontrada == false}">Não encontrada. Informe os dados manualmente para cadastrar uma nova OP.</p>
             <p class="lotes-aviso lotes-sucesso" th:if="${historicoOrigem != null}">Uma nova atualização será salva e a anterior será mantida, inclusive sua validação. <a th:href="@{/historico}">Cancelar</a></p>
-            <form th:action="@{/producao/salvar}" method="post" class="lotes-formulario">
+            <form th:action="@{/producao/salvar}" method="post" class="lotes-formulario" id="formAtualizacao">
                 <input th:if="${historicoOrigem != null}" type="hidden" name="historicoOrigem" th:value="${historicoOrigem}">
                 <fieldset th:disabled="${encontrada == null}" class="lotes-fieldset">
                     <div class="lotes-campos">
@@ -75,11 +75,37 @@
                         <div class="lotes-campo" id="motivoCampo" th:hidden="${statusSelecionado != 'Interrompido'}"><label for="motivoInterrupcao">Motivo da interrupção</label><select id="motivoInterrupcao" name="motivoInterrupcao" th:required="${statusSelecionado == 'Interrompido'}" th:disabled="${statusSelecionado != 'Interrompido'}"><option value="">Selecione o motivo</option><option th:each="m : ${motivos}" th:value="${m}" th:text="${m}" th:selected="${m == motivoSelecionado}"></option></select></div>
                         <div class="lotes-campo"><label for="dataAtualizacao">Data da atualização</label><input type="date" id="dataAtualizacao" name="dataAtualizacao" required th:max="${hoje}" th:min="${dataMinima}" th:value="${dataSelecionada != null ? dataSelecionada : hoje}"></div>
                         <div class="lotes-campo"><label for="semanaAtualizacao">Semana do projeto (automática)</label><input id="semanaAtualizacao" readonly aria-live="polite" th:attr="data-inicio=${inicioProjeto}" placeholder="Selecione a data"><small id="periodoSemana"></small></div>
+                        <div class="lotes-campo lotes-evidencia" id="evidenciaCampo" th:hidden="${statusSelecionado != 'Interrompido'}">
+                            <label for="anexarEvidencia">Foto do erro <span>(opcional)</span></label>
+                            <button type="button" class="lotes-camera lotes-anexar" id="anexarEvidencia" aria-haspopup="dialog" aria-controls="escolherEvidencia">📷 <span>Anexar foto do erro</span></button>
+                            <input type="hidden" name="fotoEvidencia" id="fotoEvidencia">
+                            <p id="evidenciaMensagem" class="lotes-evidencia-mensagem" role="status" aria-live="polite">Nenhuma foto anexada.</p>
+                            <div id="evidenciaPreview" hidden>
+                                <img id="evidenciaImagem" alt="Prévia da foto do erro">
+                                <button type="button" id="removerEvidencia" class="lotes-remover">Remover foto</button>
+                            </div>
+                        </div>
                         <div class="lotes-campo lotes-linha"><label for="observacao">Observação ou motivo do abandono do lote <span>(opcional)</span></label><textarea id="observacao" name="observacao" rows="3" maxlength="255" th:text="${observacao}"></textarea></div>
                     </div>
-                    <div class="lotes-acoes"><button type="submit" class="btn-primary lotes-botao">Salvar registro</button></div>
+                    <div class="lotes-acoes"><button type="submit" class="btn-primary lotes-botao" id="salvarAtualizacao">Salvar registro</button></div>
                 </fieldset>
             </form>
+            <dialog class="lotes-escolher-foto" id="escolherEvidencia" aria-labelledby="tituloEvidencia">
+                <div class="lotes-foto-cabecalho">
+                    <h2 id="tituloEvidencia">Adicionar foto do erro</h2>
+                    <button type="button" class="lotes-fechar-foto" id="fecharEvidencia" aria-label="Fechar">×</button>
+                </div>
+                <button type="button" class="lotes-origem-foto" id="cameraEvidencia">
+                    <span class="lotes-origem-icone" aria-hidden="true">📷</span>
+                    <span><strong>Tirar foto</strong><small>Usar a câmera do dispositivo</small></span>
+                </button>
+                <button type="button" class="lotes-origem-foto" id="galeriaEvidencia">
+                    <span class="lotes-origem-icone" aria-hidden="true">🖼️</span>
+                    <span><strong>Escolher da galeria</strong><small>Selecionar uma imagem existente</small></span>
+                </button>
+            </dialog>
+            <input id="arquivoCameraEvidencia" type="file" accept="image/*" capture="environment" hidden>
+            <input id="arquivoGaleriaEvidencia" type="file" accept="image/*" hidden>
             <p th:if="${encontrada == null}" class="lotes-instrucao">Busque uma OP ou lote acima para habilitar o preenchimento.</p>
         </section>
     </main>
@@ -139,20 +165,20 @@
         escolherFoto.close();
         fotoGaleria.click();
     });
-    async function prepararFoto(arquivo) {
+    async function prepararFoto(arquivo, limiteDimensao = 1800, qualidade = .88) {
         if (arquivo.size > 25000000) throw new Error('Foto muito grande. Escolha uma imagem menor ou tire outra foto.');
         const url = URL.createObjectURL(arquivo);
         try {
             const imagem = new Image();
             await new Promise((ok, erro) => { imagem.onload = ok; imagem.onerror = () => erro(new Error('Formato de imagem não suportado. Escolha uma foto JPG ou PNG.')); imagem.src = url; });
-            const escala = Math.min(1, 1800 / Math.max(imagem.naturalWidth, imagem.naturalHeight));
+            const escala = Math.min(1, limiteDimensao / Math.max(imagem.naturalWidth, imagem.naturalHeight));
             const canvas = document.createElement('canvas');
-            canvas.width = Math.round(imagem.naturalWidth * escala);
-            canvas.height = Math.round(imagem.naturalHeight * escala);
+            canvas.width = Math.max(1, Math.round(imagem.naturalWidth * escala));
+            canvas.height = Math.max(1, Math.round(imagem.naturalHeight * escala));
             const ctx = canvas.getContext('2d');
             ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(imagem, 0, 0, canvas.width, canvas.height);
-            return await new Promise((ok, erro) => canvas.toBlob(blob => blob ? ok(blob) : erro(new Error('Foto inválida.')), 'image/jpeg', .88));
+            return await new Promise((ok, erro) => canvas.toBlob(blob => blob ? ok(blob) : erro(new Error('Foto inválida.')), 'image/jpeg', qualidade));
         } finally { URL.revokeObjectURL(url); }
     }
     async function lerFoto(evento) {
@@ -194,6 +220,79 @@
         document.getElementById('tipoBusca').value = 'op';
         document.getElementById('numeroOpBusca').value = opReconhecida.value;
         document.getElementById('buscaOp').requestSubmit();
+    });
+    // Evidência do erro: seleção independente da busca por OCR.
+    const campoEvidencia = document.getElementById('evidenciaCampo');
+    const dialogEvidencia = document.getElementById('escolherEvidencia');
+    const anexarEvidencia = document.getElementById('anexarEvidencia');
+    const fotoEvidencia = document.getElementById('fotoEvidencia');
+    const imagemEvidencia = document.getElementById('evidenciaImagem');
+    const previewEvidencia = document.getElementById('evidenciaPreview');
+    const mensagemEvidencia = document.getElementById('evidenciaMensagem');
+    const salvarAtualizacao = document.getElementById('salvarAtualizacao');
+    let preparandoEvidencia = false, versaoEvidencia = 0;
+    function limparEvidencia() {
+        versaoEvidencia++;
+        fotoEvidencia.value = '';
+        imagemEvidencia.removeAttribute('src');
+        previewEvidencia.hidden = true;
+        mensagemEvidencia.textContent = 'Nenhuma foto anexada.';
+    }
+    function ajustarEvidencia() {
+        campoEvidencia.hidden = status.value !== 'Interrompido';
+        if (campoEvidencia.hidden) limparEvidencia();
+    }
+    status.addEventListener('change', ajustarEvidencia);
+    ajustarEvidencia();
+    anexarEvidencia.addEventListener('click', () => {
+        if (!preparandoEvidencia && !dialogEvidencia.open) dialogEvidencia.showModal();
+    });
+    document.getElementById('fecharEvidencia').addEventListener('click', () => dialogEvidencia.close());
+    document.getElementById('removerEvidencia').addEventListener('click', limparEvidencia);
+    const arquivoCamera = document.getElementById('arquivoCameraEvidencia');
+    const arquivoGaleria = document.getElementById('arquivoGaleriaEvidencia');
+    document.getElementById('cameraEvidencia').addEventListener('click', () => {
+        dialogEvidencia.close(); arquivoCamera.click();
+    });
+    document.getElementById('galeriaEvidencia').addEventListener('click', () => {
+        dialogEvidencia.close(); arquivoGaleria.click();
+    });
+    async function anexarFotoErro(evento) {
+        const input = evento.currentTarget, arquivo = input.files[0];
+        input.value = '';
+        if (!arquivo || preparandoEvidencia || campoEvidencia.hidden) return;
+        preparandoEvidencia = true;
+        const versao = ++versaoEvidencia;
+        anexarEvidencia.disabled = salvarAtualizacao.disabled = true;
+        mensagemEvidencia.textContent = 'Preparando foto…';
+        try {
+            let foto = await prepararFoto(arquivo, 1800, .88);
+            if (foto.size > 800000) foto = await prepararFoto(arquivo, 1800, .70);
+            if (foto.size > 800000) foto = await prepararFoto(arquivo, 1400, .65);
+            if (foto.size > 800000) throw new Error('Foto muito grande. Selecione outra imagem.');
+            const dataUrl = await new Promise((ok, erro) => {
+                const leitor = new FileReader();
+                leitor.onload = () => ok(leitor.result);
+                leitor.onerror = () => erro(new Error('Não foi possível preparar a foto.'));
+                leitor.readAsDataURL(foto);
+            });
+            if (versao !== versaoEvidencia || campoEvidencia.hidden) return;
+            fotoEvidencia.value = dataUrl.split(',')[1];
+            imagemEvidencia.src = dataUrl;
+            previewEvidencia.hidden = false;
+            mensagemEvidencia.textContent = 'Foto pronta para salvar.';
+        } catch (erro) {
+            if (versao === versaoEvidencia) mensagemEvidencia.textContent = (erro.message || 'Não foi possível anexar.') +
+                (fotoEvidencia.value ? ' A foto anterior permanece selecionada.' : '');
+        } finally {
+            preparandoEvidencia = false;
+            anexarEvidencia.disabled = salvarAtualizacao.disabled = false;
+        }
+    }
+    arquivoCamera.addEventListener('change', anexarFotoErro);
+    arquivoGaleria.addEventListener('change', anexarFotoErro);
+    document.getElementById('formAtualizacao').addEventListener('submit', evento => {
+        if (preparandoEvidencia) evento.preventDefault();
     });
 </script>
 </body>

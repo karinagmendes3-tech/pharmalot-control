@@ -28,7 +28,7 @@
         <p class="history-panel" id="semRegistros" th:hidden="${!#lists.isEmpty(registros)}">Nenhum registro encontrado.</p>
         <div class="history-panel history-table-wrapper" th:unless="${#lists.isEmpty(registros)}">
             <table class="history-table tabela-cartoes" id="historicoTabela">
-                <thead><tr><th scope="col" aria-label="Editar">Editar</th><th>Data</th><th>Semana</th><th>OP</th><th>Produto</th><th>Lote</th><th>Etapa</th><th>Status</th><th>Motivo da interrupção</th><th>Desvios</th><th>Operador</th><th>Observação</th><th>Validação</th></tr></thead>
+                <thead><tr><th scope="col" aria-label="Editar">Editar</th><th>Data</th><th>Semana</th><th>OP</th><th>Produto</th><th>Lote</th><th>Etapa</th><th>Status</th><th>Motivo da interrupção</th><th>Desvios</th><th>Operador</th><th>Observação / Foto</th><th>Validação</th></tr></thead>
                 <tbody>
                 <tr th:each="r : ${registros}"
                     th:attr="data-data=${r.dataExibicao},data-semana=${r.semanaAtualizacao},data-op=${r.ordemProducao.numeroOp},data-produto=|${r.codigoProdutoNaAtualizacao ?: r.ordemProducao.codigoProduto ?: ''} ${r.produtoNaAtualizacao ?: r.ordemProducao.descricaoProduto ?: ''}|,data-lote=${r.loteNaAtualizacao ?: r.ordemProducao.lote},data-etapa=${r.etapa},data-status=${r.statusProcesso}">
@@ -43,7 +43,15 @@
                     <td data-rotulo="Motivo da interrupção" th:text="${r.motivoInterrupcao ?: '—'}"></td>
                     <td data-rotulo="Desvios" th:text="${r.quantidadeDesvios == null ? '—' : r.quantidadeDesvios}"></td>
                     <td data-rotulo="Operador" th:text="${r.operador}"></td>
-                    <td data-rotulo="Observação" th:text="${r.observacao ?: '—'}"></td>
+                    <td data-rotulo="Observação / Foto">
+                        <div class="history-observacao">
+                            <span th:text="${r.observacao ?: '—'}"></span>
+                            <a class="history-foto" th:if="${registrosComEvidencia != null and registrosComEvidencia.contains(r.id)}"
+                               th:href="@{/historico/foto/{id}(id=${r.id})}" target="_blank" rel="noopener"
+                               th:attr="data-op=${r.ordemProducao.numeroOp},data-data=${r.dataExibicao == null ? '' : #temporals.format(r.dataExibicao, 'dd/MM/yyyy')},aria-label=|Ver foto do erro da OP ${r.ordemProducao.numeroOp}|"
+                               aria-haspopup="dialog">📷 Ver foto</a>
+                        </div>
+                    </td>
                     <td data-rotulo="Validação" class="celula-ampla">
                         <div th:if="${r.validadoEm != null}" class="history-validado">
                             <strong>✓ Validado</strong><small th:text="${r.validadoPor}"></small><small th:text="${#temporals.format(r.validadoEm, 'dd/MM/yyyy')}"></small>
@@ -70,6 +78,15 @@
                 </tbody>
             </table>
         </div>
+        <dialog id="visualizarEvidencia" class="history-dialog-foto" aria-labelledby="tituloFotoHistorico">
+            <div class="history-dialog-cabecalho">
+                <div><h2 id="tituloFotoHistorico">Foto do erro</h2><p id="dataFotoHistorico"></p></div>
+                <button type="button" id="fecharFotoHistorico" aria-label="Fechar">×</button>
+            </div>
+            <p id="mensagemFotoHistorico" role="status">Carregando foto…</p>
+            <img id="imagemFotoHistorico" alt="Evidência fotográfica do erro" hidden>
+            <a id="abrirFotoHistorico" target="_blank" rel="noopener">Abrir imagem em nova aba</a>
+        </dialog>
     </main>
 </div>
 <script>
@@ -92,6 +109,33 @@
     filtros.forEach(filtro => filtro.addEventListener('input', aplicarFiltros));
     document.getElementById('limpar').addEventListener('click', () => {
         filtros.forEach(filtro => filtro.value = ''); aplicarFiltros();
+    });
+    const dialogFoto = document.getElementById('visualizarEvidencia');
+    const imagemFoto = document.getElementById('imagemFotoHistorico');
+    const mensagemFoto = document.getElementById('mensagemFotoHistorico');
+    const linkFoto = document.getElementById('abrirFotoHistorico');
+    document.querySelectorAll('.history-foto').forEach(link => link.addEventListener('click', evento => {
+        if (!dialogFoto.showModal || evento.ctrlKey || evento.metaKey || evento.shiftKey) return;
+        evento.preventDefault();
+        document.getElementById('tituloFotoHistorico').textContent = 'Foto do erro · OP ' + link.dataset.op;
+        document.getElementById('dataFotoHistorico').textContent = link.dataset.data;
+        mensagemFoto.textContent = 'Carregando foto…';
+        mensagemFoto.hidden = false;
+        imagemFoto.hidden = true;
+        linkFoto.href = link.href;
+        dialogFoto.showModal();
+        imagemFoto.src = link.href;
+    }));
+    imagemFoto.addEventListener('load', () => {
+        if (dialogFoto.open) { mensagemFoto.hidden = true; imagemFoto.hidden = false; }
+    });
+    imagemFoto.addEventListener('error', () => {
+        if (dialogFoto.open) { mensagemFoto.hidden = false; mensagemFoto.textContent = 'Não foi possível carregar a foto. Confira sua sessão e tente novamente.'; }
+    });
+    document.getElementById('fecharFotoHistorico').addEventListener('click', () => dialogFoto.close());
+    dialogFoto.addEventListener('close', () => {
+        imagemFoto.removeAttribute('src');
+        imagemFoto.hidden = true;
     });
 </script>
 </body>

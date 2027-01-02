@@ -286,3 +286,13 @@
 .lotes-origem-foto strong, .lotes-origem-foto small { display: block; }
 .lotes-origem-foto small { color: #456078; margin-top: 4px; font-size: .86rem; }
 .lotes-origem-icone { font-size: 1.5rem; min-width: 28px; }
+
+/* Evidência opcional na etapa produtiva, separada da leitura de OP/lote. */
+.lotes-evidencia { align-content: start; }
+.lotes-anexar { width: 100%; text-align: left; }
+.lotes-evidencia-mensagem { margin: 0; font-size: .82rem; color: #456078; line-height: 1.4; }
+#evidenciaPreview[hidden], #arquivoCameraEvidencia[hidden], #arquivoGaleriaEvidencia[hidden] { display:none !important; }
+#evidenciaPreview { display: grid; gap: 6px; justify-items: start; }
+#evidenciaImagem { display:block; max-width:100%; max-height:160px; object-fit:contain; border:1px solid #dae5f1; border-radius:8px; }
+.lotes-remover { color:#a42e35; border:0; background:transparent; min-height:36px; cursor:pointer; text-decoration:underline; font:inherit; font-size:.85rem; }
+#salvarAtualizacao:disabled { opacity:.65; cursor:wait; }

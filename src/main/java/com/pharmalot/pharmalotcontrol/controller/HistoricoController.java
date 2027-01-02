@@ -7,6 +7,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import com.pharmalot.pharmalotcontrol.service.ProducaoService;
 
 import org.springframework.stereotype.Controller;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.ui.Model;
 
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,6 +46,7 @@ public class HistoricoController {
                 registros
         );
 
+        model.addAttribute("registrosComEvidencia", producaoService.registrosComEvidencia());
         model.addAttribute("etapas", OpcoesProducao.ETAPAS);
         model.addAttribute("semanasFiltro", SemanaProjeto.periodos());
         model.addAttribute("statusProcessos", OpcoesProducao.STATUS);
@@ -49,6 +54,19 @@ public class HistoricoController {
         return "historico";
     }
 
+
+    // A mesma autenticação do histórico protege a leitura da imagem.
+    @GetMapping("/historico/foto/{id}")
+    public ResponseEntity<byte[]> foto(@PathVariable Long id) {
+        return producaoService.buscarEvidencia(id)
+                .map(imagem -> ResponseEntity.ok()
+                        .contentType(MediaType.IMAGE_JPEG)
+                        .cacheControl(CacheControl.noStore())
+                        .header("X-Content-Type-Options", "nosniff")
+                        .header("Content-Disposition", "inline; filename=\"evidencia.jpg\"")
+                        .body(imagem))
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
 
     @PostMapping("/historico/validar")
     public String validar(@RequestParam Long historicoId, Principal principal, RedirectAttributes mensagens) {
