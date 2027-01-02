@@ -71,7 +71,26 @@ public final class CenariosMelhorias {
                 registro("101","L","Interrompido",dia),
                 registro("101","L","Concluído",OpcoesProducao.hoje().plusDays(1)),
                 registro("999","Z","Concluído",dia));
-        var painel = indicadores.resumir(eventos, dia, dia.plusDays(6), p -> true, exportacao).integracao();
+        var apurado = indicadores.resumir(eventos, dia, dia.plusDays(6), p -> true, exportacao);
+        var painel = apurado.integracao();
+        conferir(apurado.acompanhadas()==2 && apurado.taxaAcompanhamento().equals("66,7%")
+                && apurado.conclusaoEntreAcompanhadas().equals("50,0%")
+                && apurado.semanas().getFirst().integradas()==2
+                && apurado.semanas().getFirst().taxaIntegracao().equals("66,7%"),
+                "Integração e cobertura manual têm denominadores próprios");
+        conferir(apurado.interrupcoes().size()==1 && apurado.interrupcoesPendentes()==1
+                && apurado.causas().get("Motivo não informado")==1
+                && apurado.etapasInterrompidas().get("Etapa não informada")==1,
+                "Interrupção sem motivo identificado continua no total");
+        eventos.get(3).setMotivoInterrupcao("ERRO NO SISTEMA");
+        eventos.get(3).setEtapa("Acondicionamento");
+        eventos.get(3).validar("supervisor");
+        var validado = indicadores.resumir(eventos,dia,dia.plusDays(6),p->true,exportacao);
+        conferir(validado.interrupcoesValidadas()==1 && validado.interrupcoesPendentes()==0
+                && validado.causas().get("ERRO NO SISTEMA")==1
+                && validado.etapasInterrompidas().get("Acondicionamento")==1
+                && validado.ultimaProducao().equals(dia.plusDays(2)),
+                "Validação e identificação de causa e etapa no registro atual");
         conferir(painel.produzidas()==3 && painel.total()==2 && painel.naoLocalizadas()==1
                 && painel.concluidos()==1 && painel.interrompidos()==1
                 && painel.taxaIntegracao().equals("66,7%") && painel.taxaConclusao().equals("50,0%"),
@@ -235,6 +254,18 @@ public final class CenariosMelhorias {
                 repositorio(OpcenterEtapaRepository.class,(m,a)->List.of()),
                 repositorio(HistoricoProducaoRepository.class,(m,a)->List.of()),
                 indicadores, repositorio(ImplantacaoSemanalRepository.class,(m,a)->List.of()));
+        // Mesmas ordens de grandeza do PDF, sem copiar registros do banco de produção.
+        var exemploRelatorio = new IndicadoresProjetoService.Resumo(List.of(),0,2,2,3656,Map.of(),Map.of(),
+                new IndicadoresProjetoService.Integracao(3660,0,2,1,2912,true),dia,Map.of(),List.of());
+        conferir(exemploRelatorio.integracao().taxaIntegracao().equals("79,6%")
+                && exemploRelatorio.integracao().naoLocalizadas()==745
+                && exemploRelatorio.taxaAcompanhamento().equals("0,1%")
+                && exemploRelatorio.conclusaoEntreAcompanhadas().equals("50,0%"),
+                "Não confundir cobertura manual com conclusão da produção");
+        var bd2 = com.pharmalot.pharmalotcontrol.controller.RelatoriosController.ImplantacaoLinha.de(
+                new ImplantacaoSemanal(18,31,132,45,100));
+        conferir(bd2.percentualMaquinas()==100 && bd2.total()==177 && bd2.percentualOpcenter().equals("74,6%"),
+                "Percentual de máquinas não é percentual de lotes");
         var model = new org.springframework.ui.ExtendedModelMap();
         relatorios.relatorios(null,null,"",
                 com.pharmalot.pharmalotcontrol.controller.RelatoriosController.TipoLote.TODOS, 1, model);
@@ -243,6 +274,12 @@ public final class CenariosMelhorias {
                 "Filtro de semana aplicado ao total e ao gráfico");
         conferir(resumo.integracao().total()==2 && resumo.integracao().semStatus()==2,
                 "Controller usa exportação Opcenter e o recorte InfoTeuto");
+        exportacao.getFirst().setDataHoraCriacao(dia.atStartOfDay());
+        exportacao.getLast().setDataHoraCriacao(dia.minusDays(1).atStartOfDay());
+        relatorios.relatorios(null,null,"",
+                com.pharmalot.pharmalotcontrol.controller.RelatoriosController.TipoLote.TODOS, null, model);
+        conferir(model.get("inicioEfetivo").equals(dia) && model.get("totalOps").equals(1),
+                "Exportação complementar começa no início do projeto, não em 2025");
         relatorios.relatorios(dia.plusDays(7),null,"",
                 com.pharmalot.pharmalotcontrol.controller.RelatoriosController.TipoLote.TODOS, 1, model);
         conferir(Boolean.TRUE.equals(model.get("intervaloInvalido")) &&

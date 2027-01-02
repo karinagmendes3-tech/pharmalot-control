@@ -7,14 +7,21 @@
     <link rel="stylesheet" href="/css/dashboard.css">
     <link rel="stylesheet" href="/css/relatorios.css">
 </head>
-<body>
+<body data-print-mode="executivo">
 <div class="dashboard relatorios">
     <aside th:replace="~{fragmentos/menu :: menu('relatorios')}"></aside>
-
-    <main class="main-content">
+    <main class="main-content" th:with="resumo=${resumoProjeto},integracao=${resumo.integracao}">
         <header class="report-cabecalho">
-            <div><h1>Indicadores</h1><p>Acompanhe a integração das ordens de produção e os status atualizados.</p></div>
-            <button id="exportarPdf" class="btn-primary" type="button">Exportar para PDF</button>
+            <div>
+                <h1>Indicadores</h1>
+                <p>Acompanhe a integração, a implantação e os registros de produção.</p>
+                <p class="report-print-label executivo">Opcenter Teuto · Relatório executivo</p>
+                <p class="report-print-label detalhado">Opcenter Teuto · Relatório detalhado</p>
+            </div>
+            <div class="report-exportar">
+                <button id="exportarPdf" class="btn-primary" type="button" data-exportar="executivo">PDF executivo</button>
+                <button id="exportarDetalhado" class="report-btn-secundario" type="button" data-exportar="detalhado">PDF detalhado</button>
+            </div>
         </header>
 
         <form class="report-panel report-filters" method="get" th:action="@{/relatorios}">
@@ -38,7 +45,7 @@
             <button type="submit" class="btn-primary">Filtrar</button>
             <a href="/relatorios">Limpar</a>
         </form>
-        <p th:if="${intervaloInvalido}" role="alert" class="alert-error">A semana ou o intervalo informado é inválido. Verifique se as datas coincidem com a semana escolhida.</p>
+        <p th:if="${intervaloInvalido}" role="alert" class="alert-error">O intervalo está fora do projeto ou é incompatível com a semana escolhida. Confira os filtros.</p>
         <p class="report-recorte">
             <strong>Recorte:</strong>
             <span th:text="${semanaSelecionada == null ? 'Todas as semanas' : 'Semana ' + semanaSelecionada}"></span>
@@ -47,255 +54,375 @@
             <span th:text="| · Tipo: ${tipoLote == 'ACABADO' ? 'Acabado' : (tipoLote == 'SEMIACABADO' ? 'Semiacabado' : (tipoLote == 'SEM_CLASSIFICACAO' ? 'Sem classificação' : 'Todos'))}|"></span>
             <span th:if="${produto != null and !produto.isBlank()}" th:text="| · Produto: ${produto}|"></span>
         </p>
+        <div class="report-fontes">
+            <span th:text="${resumo.ultimaProducao == null ? 'InfoTeuto: sem data de produção na base' : 'InfoTeuto · última data de produção disponível: ' + #temporals.format(resumo.ultimaProducao,'dd/MM/yyyy')}"></span>
+            <span th:text="${ultimaImportacao == null ? 'Opcenter: sem data de importação' : 'Opcenter · última importação: ' + #temporals.format(ultimaImportacao,'dd/MM/yyyy HH:mm')}"></span>
+        </div>
 
-        <section class="report-panel report-visao-geral" aria-labelledby="visao-titulo"
-                 th:with="integracao=${resumoProjeto.integracao}">
-            <h2 id="visao-titulo">Indicadores Opcenter</h2>
-            <dl class="report-kpis">
-                <div class="report-kpi integrado">
-                    <dt>OPs integradas ao Opcenter</dt>
-                    <dd th:text="${integracao.total()}">0</dd>
-                </div>
-                <div class="report-kpi concluido">
-                    <dt>OPs concluídas</dt>
-                    <dd th:text="${integracao.concluidos}">0</dd>
-                </div>
-                <div class="report-kpi interrompido">
-                    <dt>OPs interrompidas</dt>
-                    <dd th:text="${integracao.interrompidos}">0</dd>
-                </div>
-                <div class="report-kpi andamento">
-                    <dt>OPs em andamento</dt>
-                    <dd th:text="${integracao.andamento}">0</dd>
-                </div>
-                <div class="report-kpi sem-status">
-                    <dt>OPs sem atualização válida</dt>
-                    <dd th:text="${integracao.semStatus}">0</dd>
-                </div>
-                <div class="report-kpi integrado">
-                    <dt>Taxa de conclusão das integradas</dt>
-                    <dd th:text="${integracao.taxaConclusao()}">—</dd>
-                </div>
-            </dl>
-            <div class="report-distribuicao">
-                <h3>Distribuição dos status das OPs integradas</h3>
-                <div class="report-distribuicao-grid">
-                    <div class="report-donut" aria-hidden="true"
-                         th:style="|--fim-concluidos:${integracao.fimConcluidos()}%;--fim-interrompidos:${integracao.fimInterrompidos()}%;--fim-andamento:${integracao.fimAndamento()}%|">
-                        <div class="report-donut-centro">
-                            <strong th:text="${integracao.total()}">0</strong>
-                            <span>OPs integradas</span>
-                        </div>
-                    </div>
-                    <ul class="report-legenda" aria-label="Distribuição dos status">
-                        <li th:each="fatia : ${integracao.distribuicao()}" th:classappend="${fatia.classe}">
-                            <span class="report-legenda-rotulo"><i aria-hidden="true"></i><span th:text="${fatia.rotulo}"></span></span>
-                            <span class="report-legenda-valor" th:text="${fatia.quantidade}">0</span>
-                            <strong th:text="${fatia.percentual}">—</strong>
-                        </li>
-                    </ul>
-                </div>
-                <p class="report-note" th:if="${integracao.total() == 0}">Nenhuma OP integrada identificada neste recorte.</p>
+        <nav class="report-nav" aria-label="Seções dos indicadores">
+            <a href="#visao-geral">Visão geral</a>
+            <a href="#implantacao-semanal">Implantação</a>
+            <a href="#producao-semanal">Produção</a>
+            <a href="#interrupcoes">Interrupções</a>
+        </nav>
+
+        <!-- 1. VISÃO GERAL -->
+        <section class="report-section" id="visao-geral" aria-labelledby="visao-titulo">
+            <div class="report-section-header">
+                <h2 id="visao-titulo">Visão geral</h2>
             </div>
-            <div class="report-cobertura">
+            <div class="report-panel report-integracao">
                 <h3>Integração InfoTeuto × Opcenter</h3>
-                <dl class="report-kpis report-kpis-cobertura">
-                    <div class="report-kpi integrado"><dt>OPs produzidas · InfoTeuto</dt><dd th:text="${integracao.produzidas}">0</dd></div>
-                    <div class="report-kpi sem-status"><dt>OPs não localizadas no Opcenter</dt><dd th:text="${integracao.naoLocalizadas()}">0</dd></div>
-                    <div class="report-kpi concluido"><dt>Taxa de integração</dt><dd th:text="${integracao.taxaIntegracao()}">—</dd></div>
+                <dl class="report-kpis cols-4">
+                    <div class="report-kpi azul"><dt>OPs produzidas · InfoTeuto</dt><dd th:text="${#numbers.formatInteger(integracao.produzidas,1,'POINT')}">0</dd></div>
+                    <div class="report-kpi verde"><dt>OPs integradas ao Opcenter</dt><dd th:text="${integracao.baseDisponivel ? #numbers.formatInteger(integracao.total(),1,'POINT') : '—'}">0</dd></div>
+                    <div class="report-kpi ambar"><dt>OPs não localizadas</dt><dd th:text="${integracao.baseDisponivel ? #numbers.formatInteger(integracao.naoLocalizadas(),1,'POINT') : '—'}">0</dd></div>
+                    <div class="report-kpi destaque"><dt>Taxa de integração</dt><dd th:text="${integracao.taxaIntegracao()}">—</dd></div>
                 </dl>
-                <div th:if="${integracao.baseDisponivel and integracao.produzidas > 0}" class="report-cobertura-barra">
-                    <meter min="0" th:max="${integracao.produzidas}" th:value="${integracao.total()}"
-                           aria-label="Proporção das OPs produzidas localizadas no Opcenter"></meter>
-                    <strong th:text="|${integracao.total()} de ${integracao.produzidas} OPs|"></strong>
+                <div class="report-cobertura" th:if="${integracao.baseDisponivel and integracao.produzidas > 0}">
+                    <div class="report-cobertura-barra" role="img"
+                         th:attr="aria-label=|${integracao.total()} de ${integracao.produzidas} OPs localizadas|">
+                        <span th:style="|width:${integracao.cobertura()}%|"></span>
+                    </div>
+                    <div class="report-cobertura-legenda"><span th:text="|${integracao.total()} localizadas|"></span><span th:text="|${integracao.naoLocalizadas()} não localizadas|"></span></div>
                 </div>
                 <p class="report-note" th:unless="${integracao.baseDisponivel}">Não há pares OP/lote na base importada do Opcenter. Importe o relatório para calcular a taxa de integração.</p>
-                <p class="report-note">Cada OP distinta conta uma vez. Integração: mesmo número de OP e lote nas bases importadas do InfoTeuto e Opcenter. A taxa compara as integradas com as produzidas no recorte; a conclusão considera o status da atualização mais recente das integradas registrada nesta aplicação. A ausência na exportação não comprova que a OP foi processada em papel. Não é uma consulta em tempo real ao Opcenter.</p>
+                <p class="report-note" th:if="${integracao.produzidas == 0}">Não há OPs produzidas na base InfoTeuto para o recorte.</p>
+                <p class="report-note">Uma OP é contada como integrada quando o mesmo número de OP e lote é localizado nas duas bases importadas. A taxa divide as integradas pelas produzidas. Não localizar uma OP não significa que ela foi processada em papel.</p>
+            </div>
+
+            <div class="report-panel report-acompanhamento">
+                <h3>Acompanhamento no aplicativo</h3>
+                <dl class="report-kpis cols-3">
+                    <div class="report-kpi azul"><dt>OPs acompanhadas</dt><dd th:text="${#numbers.formatInteger(resumo.acompanhadas(),1,'POINT')}">0</dd></div>
+                    <div class="report-kpi neutro"><dt>Sem atualização válida</dt><dd th:text="${#numbers.formatInteger(resumo.semStatus,1,'POINT')}">0</dd></div>
+                    <div class="report-kpi destaque"><dt>Cobertura de acompanhamento</dt><dd th:text="${resumo.taxaAcompanhamento()}">—</dd></div>
+                </dl>
+                <dl class="report-kpis cols-4 report-status-cards">
+                    <div class="report-kpi verde"><dt>Concluídas</dt><dd th:text="${#numbers.formatInteger(resumo.concluidos,1,'POINT')}">0</dd></div>
+                    <div class="report-kpi vermelho"><dt>Interrompidas</dt><dd th:text="${#numbers.formatInteger(resumo.interrompidos,1,'POINT')}">0</dd></div>
+                    <div class="report-kpi ambar"><dt>Em andamento</dt><dd th:text="${#numbers.formatInteger(resumo.andamento,1,'POINT')}">0</dd></div>
+                    <div class="report-kpi verde"><dt>Concluídas entre acompanhadas</dt><dd th:text="${resumo.conclusaoEntreAcompanhadas()}">—</dd></div>
+                </dl>
+                <p class="report-note">Considera todas as OPs do InfoTeuto no recorte, inclusive as não localizadas no Opcenter, com o status da atualização mais recente registrada nesta aplicação, quando válido. A cobertura divide as acompanhadas pelas produzidas. A proporção de concluídas refere-se somente às acompanhadas, não à conclusão real da produção.
+                    <span th:if="${integracao.baseDisponivel}" th:text="|Das integradas, ${integracao.acompanhadas()} de ${integracao.total()} possuem status válido.|"></span>
+                </p>
             </div>
         </section>
-        <p class="report-atalho"><a href="#implantacao-semanal">Ver quadro semanal Opcenter × Papel</a></p>
 
-        <section class="report-projeto" aria-labelledby="projeto-titulo">
-            <h2 id="projeto-titulo">Semanas do projeto · Produção real</h2>
-            <p class="report-note">Semana 1: 03/08/2026 a 09/08/2026. O total semanal conta OPs distintas pela coluna Data do InfoTeuto. Os status refletem a atualização mais recente de cada OP/lote registrada nesta aplicação, inclusive quando feita após a semana de produção. Nesta seção (diferente do painel de integração acima), a taxa de conclusão divide as OPs concluídas por todas as OPs do InfoTeuto no recorte.</p>
-            <p class="report-panel" th:if="${resumoProjeto.total() == 0}">Sem OPs do InfoTeuto neste recorte. Confira a importação.</p>
-            <div th:unless="${semanasProjeto.isEmpty()}">
-                <section class="report-panel report-semanas">
-                    <h3>Evolução semanal</h3>
-                    <div class="report-week-table">
-                        <table class="tabela-cartoes report-week" aria-label="Evolução semanal">
-                            <thead><tr><th>Semana</th><th>Período</th><th>OPs distintas</th><th>Em andamento</th><th>Concluído</th><th>Interrompido</th><th>Sem status</th><th>Taxa de conclusão</th></tr></thead>
+        <!-- 2. IMPLANTAÇÃO - dados consolidados, independentes dos filtros -->
+        <section class="report-section" id="implantacao-semanal" aria-labelledby="implantacao-titulo">
+            <div class="report-section-header"><h2 id="implantacao-titulo">Implantação</h2><p>Consolidado de acondicionamento da aba BD 2 · série completa, independente dos filtros.</p></div>
+            <div class="report-panel" th:if="${implantacaoAtual == null}">
+                <p>Sem dados de implantação. Importe o arquivo com a aba BD 2.</p>
+                <a class="report-screen" href="/administracao">Abrir importação</a>
+            </div>
+            <div th:if="${implantacaoAtual != null}" class="report-implantacao">
+                <div class="report-panel">
+                    <h3 th:text="|Última semana disponível · Semana ${implantacaoAtual.semana}|"></h3>
+                    <dl class="report-kpis cols-4">
+                        <div class="report-kpi azul"><dt>Máquinas implementadas</dt><dd th:text="${implantacaoAtual.maquinasImplementadas}">0</dd></div>
+                        <div class="report-kpi verde"><dt>Implantação de máquinas</dt><dd th:text="|${implantacaoAtual.percentualMaquinas}%|"></dd></div>
+                        <div class="report-kpi azul"><dt>Lotes via Opcenter</dt><dd th:text="${implantacaoAtual.opcenter}"></dd></div>
+                        <div class="report-kpi ambar"><dt>Lotes via papel</dt><dd th:text="${implantacaoAtual.papel}"></dd></div>
+                    </dl>
+                    <p class="report-implantacao-destaque"><strong th:text="${implantacaoAtual.percentualOpcenter}">—</strong> dos lotes desta semana via Opcenter <span th:text="|(${implantacaoAtual.opcenter} de ${implantacaoAtual.total})|"></span></p>
+                </div>
+                <div class="report-duas-colunas report-chart-grid">
+                    <section class="report-panel report-chart-panel">
+                        <h3>Implantação das máquinas por semana</h3>
+                        <div class="report-chart-scroll"><svg id="graficoImplantacao" class="report-chart" viewBox="0 0 680 230" role="img" aria-label="Percentual de máquinas implementadas por semana"></svg></div>
+                    </section>
+                    <section class="report-panel report-chart-panel">
+                        <h3>Lotes por semana · Opcenter × Papel</h3>
+                        <div class="report-legenda"><span class="opcenter">Opcenter</span><span class="papel">Papel</span></div>
+                        <div class="report-chart-scroll"><svg id="graficoOpcenterPapel" class="report-chart" viewBox="0 0 680 230" role="img" aria-label="Comparativo semanal de lotes via Opcenter e papel"></svg></div>
+                    </section>
+                </div>
+                <p class="report-note">Percentual de máquinas implementadas e percentual de lotes via Opcenter são medidas distintas. A primeira é acumulada conforme BD 2; a segunda usa os lotes da semana.</p>
+                <details class="report-panel report-detail">
+                    <summary>Tabela completa de implantação</summary>
+                    <div class="report-table-wrap">
+                        <table class="tabela-cartoes report-table">
+                            <thead><tr><th>Semana</th><th>Máquinas implementadas</th><th>Opcenter</th><th>Papel</th><th>Total geral</th><th>Implantação</th><th>Lotes via Opcenter</th></tr></thead>
                             <tbody>
-                            <tr th:each="semana : ${semanasProjeto}" class="report-week-row"
-                                th:attr="data-semana=${semana.numero},data-total=${semana.total()},data-taxa=${semana.taxa()}">
-                                <td data-rotulo="Semana" th:text="|Semana ${semana.numero}|"></td>
-                                <td data-rotulo="Período" th:text="|${semana.de} a ${semana.ate}|"></td>
-                                <td data-rotulo="OPs distintas" th:text="${semana.total()}"></td>
-                                <td data-rotulo="Em andamento" th:text="${semana.andamento}"></td>
-                                <td data-rotulo="Concluído" th:text="${semana.concluidos}"></td>
-                                <td data-rotulo="Interrompido" th:text="${semana.interrompidos}"></td>
-                                <td data-rotulo="Sem status" th:text="${semana.semStatus}"></td>
-                                <td data-rotulo="Taxa de conclusão"><strong th:text="${semana.percentualFinalizados()}"></strong></td>
+                            <tr th:each="linha : ${implantacaoSemanal}" class="report-implantacao-row"
+                                th:attr="data-semana=${linha.semana},data-implantacao=${linha.percentualMaquinas},data-opcenter=${linha.opcenter},data-papel=${linha.papel}">
+                                <td data-rotulo="Semana" th:text="|S${linha.semana}|"></td>
+                                <td data-rotulo="Máquinas implementadas" th:text="${linha.maquinasImplementadas}"></td>
+                                <td data-rotulo="Opcenter" th:text="${linha.opcenter}"></td>
+                                <td data-rotulo="Papel" th:text="${linha.papel}"></td>
+                                <td data-rotulo="Total geral" th:text="${linha.total}"></td>
+                                <td data-rotulo="Implantação" th:text="|${linha.percentualMaquinas}%|"></td>
+                                <td data-rotulo="Lotes via Opcenter" th:text="${linha.percentualOpcenter}"></td>
                             </tr>
                             </tbody>
                         </table>
                     </div>
-                </section>
-                <div class="report-charts report-graficos-semana">
-                    <section class="report-panel"><h3>OPs distintas por semana</h3><canvas id="graficoVolume" role="img" aria-label="Gráfico de colunas de OPs por semana; valores na tabela anterior"></canvas></section>
-                    <section class="report-panel"><h3>Taxa de conclusão por semana</h3><canvas id="graficoTaxa" role="img" aria-label="Gráfico de linha da taxa de conclusão; valores na tabela anterior"></canvas></section>
-                </div>
-                <div class="report-charts">
-                    <section class="report-panel" th:each="grafico : ${graficosProjeto}">
-                        <h3 th:text="${grafico.titulo}"></h3>
-                        <p th:if="${grafico.barras.isEmpty()}">Sem registros neste recorte.</p>
-                        <ul class="report-bars" th:unless="${grafico.barras.isEmpty()}">
-                            <li th:each="barra : ${grafico.barras}">
-                                <span th:text="${barra.rotulo}"></span>
-                                <strong th:text="${barra.percentual == null ? barra.quantidade
-                                    : barra.quantidade + ' (' + barra.percentual + ')'}"></strong>
-                                <meter class="report-meter" aria-hidden="true" min="0"
-                                       th:max="${grafico.escala}" th:value="${barra.quantidade}"></meter>
-                            </li>
-                        </ul>
-                    </section>
-                </div>
+                </details>
             </div>
         </section>
 
-        <details class="report-panel report-secundario">
-            <summary>Indicadores complementares da exportação Opcenter</summary>
-            <p class="report-note">O período desta seção corresponde à data de criação da OP. As contagens por etapa podem incluir a mesma OP mais de uma vez.</p>
-            <p th:if="${ultimaImportacao != null}" th:text="|Última importação: ${#temporals.format(ultimaImportacao, 'dd/MM/yyyy HH:mm')}|"></p>
-            <p th:if="${totalOps == 0}">Nenhuma OP importada para os filtros atuais.</p>
-        <div class="report-charts" th:if="${totalOps > 0}">
-            <section class="report-panel" th:each="grafico : ${graficos}">
-                <h2 th:text="${grafico.titulo}"></h2>
-                <p th:if="${grafico.barras.isEmpty()}">Sem registros neste recorte.</p>
-                <ul class="report-bars" th:unless="${grafico.barras.isEmpty()}">
-                    <li th:each="barra : ${grafico.barras}">
-                        <span th:text="${barra.rotulo}"></span>
-                        <strong th:text="${barra.percentual == null ? barra.quantidade
-                            : barra.quantidade + ' (' + barra.percentual + ')'}"></strong>
-                        <meter class="report-meter" aria-hidden="true" min="0"
-                               th:max="${grafico.escala}" th:value="${barra.quantidade}"></meter>
-                    </li>
-                </ul>
-            </section>
-        </div>
-        </details>
-        <p class="report-note">Produtos com descrição iniciada por SA são classificados como semiacabados. Produtos sem descrição ficam sem classificação.</p>
-        <section class="report-panel report-implantacao" id="implantacao-semanal" aria-labelledby="implantacao-titulo">
-            <h2 id="implantacao-titulo">Implantação semanal · Opcenter × Papel</h2>
-            <p>Consolidado de acondicionamento da aba <strong>BD 2</strong>, independente dos filtros acima.</p>
-            <p th:if="${implantacaoSemanal.isEmpty()}">
-                Para preencher a tabela, importe o arquivo de acompanhamento que contém a aba BD 2.
-                <a href="/administracao">Abrir importação</a>
-            </p>
-            <div class="report-implantacao-tabela" th:unless="${implantacaoSemanal.isEmpty()}">
-                <table class="tabela-cartoes" aria-labelledby="implantacao-titulo">
-                    <thead>
-                        <tr>
-                            <th scope="col">Semana</th>
-                            <th scope="col">Máquinas implementadas</th>
-                            <th scope="col">Opcenter</th>
-                            <th scope="col">Papel</th>
-                            <th scope="col">Total geral</th>
-                            <th scope="col">% de máquinas implementadas</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr th:each="linha : ${implantacaoSemanal}">
-                            <td data-rotulo="Semana" th:text="|${linha.semana}ª Semana|"></td>
-                            <td data-rotulo="Máquinas implementadas" th:text="${linha.maquinasImplementadas}"></td>
-                            <td data-rotulo="Opcenter" th:text="${linha.opcenter}"></td>
-                            <td data-rotulo="Papel" th:text="${linha.papel}"></td>
-                            <td data-rotulo="Total geral" th:text="${linha.total}"></td>
-                            <td data-rotulo="% de máquinas implementadas" th:text="|${linha.percentualMaquinas}%|"></td>
-                        </tr>
-                    </tbody>
-                </table>
+        <!-- 3. PRODUÇÃO -->
+        <section class="report-section" id="producao-semanal" aria-labelledby="producao-titulo">
+            <div class="report-section-header"><h2 id="producao-titulo">Produção</h2><p>Semanas do projeto a partir de 03/08/2026 · data real de produção do InfoTeuto.</p></div>
+            <p class="report-panel" th:if="${resumo.total() == 0}">Sem OPs do InfoTeuto neste recorte. Confira a importação ou os filtros.</p>
+            <div class="report-duas-colunas report-chart-grid" th:unless="${semanasProjeto.isEmpty()}">
+                <section class="report-panel report-chart-panel">
+                    <h3>OPs produzidas por semana</h3>
+                    <div class="report-chart-scroll"><svg id="graficoVolume" class="report-chart" viewBox="0 0 680 230" role="img" aria-label="Volume de OPs distintas por semana"></svg></div>
+                </section>
+                <section class="report-panel report-chart-panel">
+                    <h3>Taxa de integração por semana de produção</h3>
+                    <div class="report-chart-scroll"><svg id="graficoIntegracao" class="report-chart" viewBox="0 0 680 230" role="img" aria-label="Percentual de OPs localizadas no Opcenter por semana de produção"></svg></div>
+                </section>
             </div>
+            <p class="report-note">Semanas sem OPs no recorte representam ausência de registros importados, não necessariamente ausência de produção. A evolução da integração usa o cruzamento mais recente das bases, e não uma fotografia histórica de cada semana.</p>
+            <div class="report-duas-colunas report-ranking-grid">
+                <section class="report-panel report-ranking" th:each="grafico : ${rankingsProducao}">
+                    <h3 th:text="${grafico.titulo}"></h3>
+                    <p th:if="${grafico.barras.isEmpty()}">Sem registros neste recorte.</p>
+                    <ul class="report-bars" th:unless="${grafico.barras.isEmpty()}">
+                        <li th:each="barra : ${grafico.principais(6)}">
+                            <span th:text="${barra.rotulo}" th:title="${barra.rotulo}"></span><strong th:text="${barra.quantidade}"></strong>
+                            <meter class="report-meter" aria-hidden="true" min="0" th:max="${grafico.escala}" th:value="${barra.quantidade}"></meter>
+                        </li>
+                    </ul>
+                    <p class="report-note" th:if="${grafico.barras.size() > 6}">6 maiores valores. Lista completa no detalhamento.</p>
+                </section>
+            </div>
+            <p class="report-note">Máquinas informadas: apenas OPs com máquina preenchida no InfoTeuto. As etapas exportadas usam a data de criação da OP e podem incluir uma mesma OP em mais de uma etapa.</p>
+            <details class="report-panel report-detail" th:unless="${semanasProjeto.isEmpty()}">
+                <summary>Tabela completa por semana · integração e acompanhamento</summary>
+                <div class="report-table-wrap">
+                    <table class="tabela-cartoes report-table">
+                        <thead><tr><th>Semana</th><th>Período</th><th>Produzidas</th><th>Integradas</th><th>Integração</th><th>Acompanhadas</th><th>Concluídas</th><th>Interrompidas</th><th>Em andamento</th><th>Sem status válido</th><th>Cobertura</th></tr></thead>
+                        <tbody>
+                        <tr th:each="semana : ${semanasProjeto}" class="report-week-row"
+                            th:attr="data-semana=${semana.numero},data-total=${semana.total()},data-integracao=${semana.percentualIntegracao()}">
+                            <td data-rotulo="Semana" th:text="|S${semana.numero}|"></td>
+                            <td data-rotulo="Período" th:text="|${semana.de} a ${semana.ate}|"></td>
+                            <td data-rotulo="Produzidas" th:text="${semana.total()}"></td>
+                            <td data-rotulo="Integradas" th:text="${semana.baseDisponivel ? semana.integradas : '—'}"></td>
+                            <td data-rotulo="Integração" th:text="${semana.taxaIntegracao()}"></td>
+                            <td data-rotulo="Acompanhadas" th:text="${semana.acompanhadas()}"></td>
+                            <td data-rotulo="Concluídas" th:text="${semana.concluidos}"></td>
+                            <td data-rotulo="Interrompidas" th:text="${semana.interrompidos}"></td>
+                            <td data-rotulo="Em andamento" th:text="${semana.andamento}"></td>
+                            <td data-rotulo="Sem status válido" th:text="${semana.semStatus}"></td>
+                            <td data-rotulo="Cobertura" th:text="${semana.taxaAcompanhamento()}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+            <details class="report-panel report-detail">
+                <summary>Máquinas informadas · lista completa</summary>
+                <p th:if="${graficoMaquinas.barras.isEmpty()}">Sem registros neste recorte.</p>
+                <div class="report-table-wrap" th:unless="${graficoMaquinas.barras.isEmpty()}">
+                    <table class="report-table compacta"><thead><tr><th>Máquina</th><th>OPs</th></tr></thead>
+                        <tbody><tr th:each="barra : ${graficoMaquinas.barras}"><td th:text="${barra.rotulo}"></td><td th:text="${barra.quantidade}"></td></tr></tbody>
+                    </table>
+                </div>
+            </details>
+            <details class="report-panel report-detail">
+                <summary>Indicadores complementares da exportação Opcenter</summary>
+                <p class="report-note">Fonte: exportação Opcenter. Data de criação da OP desde 03/08/2026, não a data de produção do InfoTeuto. Não confundir estes totais com o cruzamento da visão geral.</p>
+                <p th:if="${totalOps == 0}">Sem OPs na exportação para o recorte.</p>
+                <dl class="report-kpis cols-4 report-complementares" th:if="${totalOps > 0}">
+                    <div class="report-kpi azul"><dt>OPs exportadas</dt><dd th:text="${totalOps}"></dd></div>
+                    <div class="report-kpi azul"><dt>Lotes distintos</dt><dd th:text="${totalLotes}"></dd></div>
+                    <div class="report-kpi neutro"><dt>Desvios informados</dt><dd th:text="${desvios}"></dd></div>
+                    <div class="report-kpi neutro"><dt>Comentários informados</dt><dd th:text="${comentarios}"></dd></div>
+                </dl>
+                <div th:each="grafico : ${graficosComplementares}" class="report-detail-table">
+                    <h3 th:text="${grafico.titulo}"></h3>
+                    <p th:if="${grafico.barras.isEmpty()}">Sem registros neste recorte.</p>
+                    <table class="report-table compacta" th:unless="${grafico.barras.isEmpty()}">
+                        <thead><tr><th>Categoria</th><th>Quantidade</th></tr></thead>
+                        <tbody><tr th:each="barra : ${grafico.barras}"><td th:text="${barra.rotulo}"></td><td th:text="${barra.percentual == null ? barra.quantidade : barra.quantidade + ' (' + barra.percentual + ')'}"></td></tr></tbody>
+                    </table>
+                </div>
+                <p class="report-note">Descrições iniciadas por SA são classificadas como semiacabados; sem descrição, como sem classificação.</p>
+            </details>
+        </section>
+
+        <!-- 4. INTERRUPÇÕES -->
+        <section class="report-section" id="interrupcoes" aria-labelledby="interrupcoes-titulo">
+            <div class="report-section-header">
+                <h2 id="interrupcoes-titulo">Interrupções</h2>
+                <p>OPs do InfoTeuto no recorte cujo status mais recente no aplicativo é Interrompido.</p>
+                <a href="/historico" class="report-screen report-history-link">Consultar lotes atualizados</a>
+            </div>
+            <div class="report-panel">
+                <dl class="report-kpis cols-3">
+                    <div class="report-kpi vermelho"><dt>OPs interrompidas</dt><dd th:text="${#numbers.formatInteger(resumo.interrompidos,1,'POINT')}"></dd></div>
+                    <div class="report-kpi verde"><dt>Interrupções validadas</dt><dd th:text="${resumo.interrupcoesValidadas()}"></dd></div>
+                    <div class="report-kpi ambar"><dt>Interrupções com validação pendente</dt><dd th:text="${resumo.interrupcoesPendentes()}"></dd></div>
+                </dl>
+            </div>
+            <div class="report-duas-colunas report-ranking-grid">
+                <section class="report-panel report-ranking" th:each="grafico : ${rankingsInterrupcoes}">
+                    <h3 th:text="${grafico.titulo}"></h3>
+                    <p th:if="${grafico.barras.isEmpty()}">Sem interrupções neste recorte.</p>
+                    <ul class="report-bars" th:unless="${grafico.barras.isEmpty()}">
+                        <li th:each="barra : ${grafico.principais(6)}">
+                            <span th:text="${barra.rotulo}" th:title="${barra.rotulo}"></span><strong th:text="${barra.quantidade}"></strong>
+                            <meter class="report-meter interrupcao" aria-hidden="true" min="0" th:max="${grafico.escala}" th:value="${barra.quantidade}"></meter>
+                        </li>
+                    </ul>
+                    <p class="report-note" th:if="${grafico.barras.size() > 6}">6 maiores valores. Lista completa no detalhamento.</p>
+                </section>
+            </div>
+            <p class="report-note">Uma interrupção atual por OP/lote. Registros históricos já substituídos por outro status não entram neste total. Validação pendente significa que a atualização ainda não foi validada pelo responsável.</p>
+            <details class="report-panel report-detail">
+                <summary>OPs interrompidas · detalhes e validação</summary>
+                <p th:if="${resumo.interrupcoes.isEmpty()}">Sem interrupções neste recorte.</p>
+                <div class="report-table-wrap" th:unless="${resumo.interrupcoes.isEmpty()}">
+                    <table class="tabela-cartoes report-table">
+                        <thead><tr><th>OP</th><th>Lote</th><th>Produto</th><th>Etapa</th><th>Motivo</th><th>Atualização</th><th>Validação</th><th>Localizada no Opcenter</th></tr></thead>
+                        <tbody>
+                        <tr th:each="linha : ${resumo.interrupcoes}">
+                            <td data-rotulo="OP" th:text="${linha.op}"></td>
+                            <td data-rotulo="Lote" th:text="${linha.lote}"></td>
+                            <td data-rotulo="Produto" th:text="${linha.produto}"></td>
+                            <td data-rotulo="Etapa" th:text="${linha.etapa}"></td>
+                            <td data-rotulo="Motivo" th:text="${linha.motivo}"></td>
+                            <td data-rotulo="Atualização" th:text="${#temporals.format(linha.data,'dd/MM/yyyy')}"></td>
+                            <td data-rotulo="Validação"><span th:class="${linha.validado ? 'report-pill validado' : 'report-pill pendente'}" th:text="${linha.validado ? 'Validada' : 'Pendente'}"></span></td>
+                            <td data-rotulo="Localizada no Opcenter" th:text="${!integracao.baseDisponivel ? 'Sem base' : (linha.integrado ? 'Sim' : 'Não localizada')}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div th:each="grafico : ${rankingsInterrupcoes}" class="report-detail-table">
+                    <h3 th:text="${grafico.titulo}"></h3>
+                    <p th:if="${grafico.barras.isEmpty()}">Sem registros neste recorte.</p>
+                    <table class="report-table compacta" th:unless="${grafico.barras.isEmpty()}">
+                        <thead><tr><th>Categoria</th><th>OPs</th></tr></thead>
+                        <tbody><tr th:each="barra : ${grafico.barras}"><td th:text="${barra.rotulo}"></td><td th:text="${barra.quantidade}"></td></tr></tbody>
+                    </table>
+                </div>
+            </details>
+            <details class="report-panel report-detail">
+                <summary>Registros antigos de abandono · justificativas</summary>
+                <p class="report-note">Registros legados com status Abandonado vinculados às OPs da exportação filtrada pela data de criação. São eventos históricos, não as interrupções atuais acima.</p>
+                <p th:text="|${abandonados} registro(s) de abandono · ${pendentes} sem justificativa|"></p>
+                <p th:if="${graficoJustificativas.barras.isEmpty()}">Sem justificativas neste recorte.</p>
+                <table class="report-table compacta" th:unless="${graficoJustificativas.barras.isEmpty()}">
+                    <thead><tr><th>Justificativa</th><th>Registros</th></tr></thead>
+                    <tbody><tr th:each="barra : ${graficoJustificativas.barras}"><td th:text="${barra.rotulo}"></td><td th:text="${barra.quantidade}"></td></tr></tbody>
+                </table>
+            </details>
         </section>
     </main>
 </div>
-<script>
-    const semanas = [...document.querySelectorAll('.report-week-row')].map(r => ({
-        semana: Number(r.dataset.semana), total: Number(r.dataset.total), taxa: Number(r.dataset.taxa)
+<script th:inline="none">
+(() => {
+    // SVGs com viewBox fixo: nítidos no celular e no PDF, sem redesenho ao imprimir.
+    const NS = 'http://www.w3.org/2000/svg';
+    const azul = '#265fa9', verde = '#17815f', papel = '#c58b2a';
+    function elemento(tag, attrs = {}, conteudo = null) {
+        const el = document.createElementNS(NS, tag);
+        for (const [k,v] of Object.entries(attrs)) el.setAttribute(k,String(v));
+        if (conteudo !== null) el.textContent = conteudo;
+        return el;
+    }
+    const numero = valor => valor == null || valor === '' ? null : Number(valor);
+    const semanas = Array.from(document.querySelectorAll('.report-week-row'), r => ({
+        semana:Number(r.dataset.semana), total:Number(r.dataset.total), integracao:numero(r.dataset.integracao)
     }));
-    function desenhar(id, percentual) {
-        const canvas = document.getElementById(id);
-        if (!canvas || !semanas.length) return;
-        const largura = Math.max(220, canvas.clientWidth), altura = 220, escala = window.devicePixelRatio || 1;
-        canvas.width = largura * escala; canvas.height = altura * escala;
-        const ctx = canvas.getContext('2d'); ctx.scale(escala, escala);
-        const x0 = 42, topo = 15, base = altura - 35, area = largura - x0 - 12;
-        const maximo = percentual ? 100 : Math.max(4, Math.ceil(Math.max(...semanas.map(s => s.total)) / 4) * 4);
-        const passo = area / semanas.length;
-        const y = valor => base - (base - topo) * valor / maximo;
-        ctx.font = '11px sans-serif'; ctx.textAlign = 'right'; ctx.fillStyle = '#52677e';
-        for (let i = 0; i <= 4; i++) {
-            const valor = maximo * i / 4, alturaLinha = y(valor);
-            ctx.strokeStyle = '#e0e8f0'; ctx.beginPath(); ctx.moveTo(x0, alturaLinha); ctx.lineTo(largura - 12, alturaLinha); ctx.stroke();
-            ctx.fillText(valor + (percentual ? '%' : ''), x0 - 5, alturaLinha + 4);
+    const implantacao = Array.from(document.querySelectorAll('.report-implantacao-row'), r => ({
+        semana:Number(r.dataset.semana), percentual:Number(r.dataset.implantacao),
+        opcenter:Number(r.dataset.opcenter), papel:Number(r.dataset.papel)
+    }));
+    function grafico(id, linhas, series, modo, percentual) {
+        const svg = document.getElementById(id);
+        if (!svg) return;
+        svg.replaceChildren();
+        const valores = linhas.flatMap(l => series.map(s => l[s.chave])).filter(v => v !== null && Number.isFinite(v));
+        if (!linhas.length || !valores.length || (!percentual && valores.every(v => v === 0))) {
+            svg.append(elemento('text',{x:340,y:115,'text-anchor':'middle',fill:'#52677e','font-size':15},'Sem dados neste recorte'));
+            return;
         }
-        ctx.textAlign = 'center';
-        let conectando = false;
-        ctx.strokeStyle = '#17815f'; ctx.lineWidth = 2; ctx.beginPath();
-        semanas.forEach((s, i) => {
-            const x = x0 + passo * (i + .5);
-            if (percentual) {
-                if (!s.total) { conectando = false; return; }
-                if (conectando) ctx.lineTo(x, y(s.taxa)); else ctx.moveTo(x, y(s.taxa));
-                conectando = true;
-            } else {
-                ctx.fillStyle = '#286bc0';
-                ctx.fillRect(x - passo * .32, y(s.total), Math.max(1, passo * .64), base - y(s.total));
+        const W=680,H=230,x0=48,x1=W-15,y0=15,y1=H-30;
+        const max = percentual ? 100 : Math.max(4,Math.ceil(Math.max(...valores)/4)*4);
+        const passo = (x1-x0)/linhas.length;
+        const y = v => y1-(y1-y0)*v/max;
+        const x = i => x0+passo*(i+.5);
+        for(let i=0;i<=4;i++){
+            const v=max*i/4, ly=y(v);
+            svg.append(elemento('line',{x1:x0,x2:x1,y1:ly,y2:ly,stroke:'#dfe7ef'}));
+            svg.append(elemento('text',{x:x0-6,y:ly+4,'text-anchor':'end',fill:'#52677e','font-size':15},v+(percentual?'%':'')));
+        }
+        series.forEach((s,j) => {
+            let pontos=[];
+            function linha() {
+                if(pontos.length>1) svg.append(elemento('polyline',{points:pontos.join(' '),fill:'none',stroke:s.cor,'stroke-width':2.8,'stroke-linejoin':'round'}));
+                pontos=[];
+            }
+            linhas.forEach((l,i) => {
+                const v=l[s.chave];
+                if(v===null || !Number.isFinite(v)){linha();return;}
+                if (modo==='linha'){
+                    // Não interpola semanas ausentes na fonte.
+                    if(i>0 && l.semana!==linhas[i-1].semana+1) linha();
+                    pontos.push(x(i)+','+y(v));
+                } else {
+                    const largura=Math.min(34,passo*.76/series.length);
+                    const rect=elemento('rect',{x:x(i)+(j-series.length/2)*largura,y:y(v),width:Math.max(.4,largura-1),height:Math.max(0,y1-y(v)),fill:s.cor,rx:1.5});
+                    rect.append(elemento('title',{},'Semana '+l.semana+': '+s.rotulo+' '+v));
+                    svg.append(rect);
+                }
+            });
+            linha();
+            if(modo==='linha'){
+                linhas.forEach((l,i) => {
+                    const v=l[s.chave]; if(v===null || !Number.isFinite(v)) return;
+                    const pt=elemento('circle',{cx:x(i),cy:y(v),r:3.4,fill:s.cor,stroke:'white','stroke-width':1});
+                    pt.append(elemento('title',{},'Semana '+l.semana+': '+v.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%'));
+                    svg.append(pt);
+                });
             }
         });
-        if (percentual) {
-            ctx.stroke(); ctx.fillStyle = '#17815f';
-            semanas.forEach((s, i) => { if (s.total) {ctx.beginPath();ctx.arc(x0 + passo * (i + .5), y(s.taxa), 3, 0, 2*Math.PI);ctx.fill();} });
-        }
-        ctx.fillStyle = '#52677e';
-        const intervalo = Math.max(1, Math.ceil(27 / passo));
-        semanas.forEach((s, i) => { if (i % intervalo === 0) ctx.fillText('S' + s.semana, x0 + passo * (i + .5), base + 17); });
+        const intervalo=Math.max(1,Math.ceil(38/passo));
+        linhas.forEach((l,i) => {
+            if(i%intervalo===0 || (i===linhas.length-1 && i%intervalo>=intervalo/2))
+                svg.append(elemento('text',{x:x(i),y:y1+17,'text-anchor':'middle',fill:'#52677e','font-size':15},'S'+l.semana));
+        });
     }
-    function redesenhar() { desenhar('graficoVolume', false); desenhar('graficoTaxa', true); }
-    redesenhar(); window.addEventListener('resize', redesenhar);
-
+    grafico('graficoVolume',semanas,[{chave:'total',cor:azul,rotulo:'OPs'}],'barras',false);
+    grafico('graficoIntegracao',semanas,[{chave:'integracao',cor:verde,rotulo:'Integração'}],'linha',true);
+    grafico('graficoImplantacao',implantacao,[{chave:'percentual',cor:verde,rotulo:'Máquinas'}],'linha',true);
+    grafico('graficoOpcenterPapel',implantacao,[{chave:'opcenter',cor:azul,rotulo:'Opcenter'},{chave:'papel',cor:papel,rotulo:'Papel'}],'barras',false);
     document.getElementById('semanaRelatorio').addEventListener('change', e => {
-        // Uma nova semana começa com intervalos de data livres; o usuário pode refiná-los depois.
         if (e.target.value) {
             document.querySelector('[name="inicio"]').value = '';
             document.querySelector('[name="fim"]').value = '';
         }
     });
-    const detalhes = [...document.querySelectorAll('.report-secundario')];
-    let estados = [];
+    const detalhes = Array.from(document.querySelectorAll('.report-detail'));
+    let estados = null;
     window.addEventListener('beforeprint', () => {
-        estados = detalhes.map(d => d.open);
-        detalhes.forEach(d => d.open = true);
-        redesenhar();
+        if(estados === null) estados = detalhes.map(d => d.open);
+        if(document.body.dataset.printMode === 'detalhado') detalhes.forEach(d => d.open = true);
     });
     window.addEventListener('afterprint', () => {
-        detalhes.forEach((d,i) => d.open = estados[i] ?? d.open);
-        redesenhar();
+        if(estados !== null) detalhes.forEach((d,i) => d.open = estados[i]);
+        estados = null;
+        document.body.dataset.printMode = 'executivo';
     });
-    document.getElementById('exportarPdf').addEventListener('click', () => {
-        const formulario = document.querySelector('.report-filters');
-        // Não exportar um recorte diferente do que os controles mostram.
+    document.querySelectorAll('[data-exportar]').forEach(botao => botao.addEventListener('click', () => {
         const enviados = new URLSearchParams(location.search);
-        const dados = new FormData(formulario);
+        const dados = new FormData(document.querySelector('.report-filters'));
         for (const [nome, valor] of dados) {
             const anterior = enviados.get(nome) ?? (nome === 'tipoLote' ? 'TODOS' : '');
-            if (valor !== anterior) {
-                alert('Aplique os filtros antes de exportar o relatório.');
-                return;
-            }
+            if (valor !== anterior) { alert('Aplique os filtros antes de exportar o relatório.'); return; }
         }
+        document.body.dataset.printMode = botao.dataset.exportar;
         window.print();
-    });
+    }));
+})();
 </script>
 </body>
 </html>

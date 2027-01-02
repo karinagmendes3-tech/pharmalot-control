@@ -50,25 +50,40 @@ public final class CenariosPaginas {
   if(!html.contains("Registro antigo")||!html.contains("Abandonado")) throw new AssertionError("Legado");
   c.setVariable("registros",List.of()); engine.process("historico",c);
   System.out.println("historico OK");
-  var semana=new IndicadoresProjetoService.Semana(1,"03/08/2026","09/08/2026",1,2,3,4);
+  var semana=new IndicadoresProjetoService.Semana(1,"03/08/2026","09/08/2026",1,2,3,4,7,true);
+  var grafico=new com.pharmalot.pharmalotcontrol.controller.RelatoriosController.Grafico("Ranking",3,
+          List.of(new com.pharmalot.pharmalotcontrol.controller.RelatoriosController.Barra("ERRO NO SISTEMA",3,null)));
+  var interrupcao=new IndicadoresProjetoService.Interrupcao(1L,"TESTE","L","Produto teste","Envase","ERRO NO SISTEMA",
+          SemanaProjeto.INICIO,false,true);
   c.setVariable("resumoProjeto",new IndicadoresProjetoService.Resumo(List.of(semana),1,2,3,4,Map.of(),Map.of(),
-          new IndicadoresProjetoService.Integracao(10,1,2,3,1,true)));
-  c.setVariable("semanasProjeto",List.of(semana));c.setVariable("graficosProjeto",List.of());
-  c.setVariable("graficos",List.of());c.setVariable("implantacaoSemanal",List.of());c.setVariable("totalOps",0);
+          new IndicadoresProjetoService.Integracao(10,1,2,3,1,true),SemanaProjeto.INICIO,Map.of(),List.of(interrupcao)));
+  c.setVariable("semanasProjeto",List.of(semana));
+  for (String nome : List.of("graficoMaquinas","graficoEtapas","graficoCausas","graficoInterrupcoesEtapa","graficoJustificativas"))
+      c.setVariable(nome,grafico);
+  c.setVariable("rankingsProducao",List.of(grafico,grafico));c.setVariable("rankingsInterrupcoes",List.of(grafico,grafico));
+  c.setVariable("graficosComplementares",List.of(grafico));
+  c.setVariable("totalOps",7);c.setVariable("totalLotes",7);c.setVariable("desvios",2);c.setVariable("comentarios",0);
+  c.setVariable("abandonados",0);c.setVariable("pendentes",0);
+  var bd2=com.pharmalot.pharmalotcontrol.controller.RelatoriosController.ImplantacaoLinha.de(new ImplantacaoSemanal(18,31,132,45,100));
+  c.setVariable("implantacaoSemanal",List.of(bd2));c.setVariable("implantacaoAtual",bd2);
   c.setVariable("intervaloInvalido",false);c.setVariable("tipoLote","TODOS");
   c.setVariable("semanaSelecionada",1);
   c.setVariable("inicioEfetivo",SemanaProjeto.INICIO);
   c.setVariable("fimEfetivo",SemanaProjeto.INICIO.plusDays(6));
   html=engine.process("relatorios",c);
-  if(!html.contains("exportarPdf")||!html.contains("semanaRelatorio")||
+  if(!html.contains("exportarPdf")||!html.contains("exportarDetalhado")||!html.contains("semanaRelatorio")||
           !html.contains("OPs integradas ao Opcenter")||!html.contains("70,0%")||
-          !html.contains("28,6%")||!html.contains("report-donut")||
-          !html.contains("Sem atualização válida"))throw new AssertionError("Indicadores, PDF e semana");
+          !html.contains("60,0%")||!html.contains("33,3%")||!html.contains("74,6%")||
+          !html.contains("graficoImplantacao")||!html.contains("graficoOpcenterPapel")||
+          !html.contains("graficoIntegracao")||!html.contains("ERRO NO SISTEMA")||
+          !html.contains("data-integracao=\"70.0\"")||!html.contains("Sem atualização válida"))
+      throw new AssertionError("Dashboard, taxas independentes, implantação, interrupções e dois PDFs");
   c.setVariable("resumoProjeto",new IndicadoresProjetoService.Resumo(List.of(),0,0,0,0,Map.of(),Map.of(),
-          new IndicadoresProjetoService.Integracao(0,0,0,0,0,false)));
-  c.setVariable("semanasProjeto",List.of());
+          new IndicadoresProjetoService.Integracao(0,0,0,0,0,false),null,Map.of(),List.of()));
+  c.setVariable("semanasProjeto",List.of());c.setVariable("implantacaoSemanal",List.of());c.setVariable("implantacaoAtual",null);
   html=engine.process("relatorios",c);
-  if(!html.contains("Não há pares OP/lote")||!html.contains("Nenhuma OP integrada"))throw new AssertionError("Painel vazio");
+  if(!html.contains("Não há pares OP/lote")||!html.contains("Sem dados de implantação")||!html.contains("Sem OPs do InfoTeuto"))
+      throw new AssertionError("Painel vazio");
   System.out.println("relatorios OK");
   var conta=new Usuario("teste","Teste","hash",false);
   c.setVariable("contas",List.of(conta));c.setVariable("eventos",new org.springframework.data.domain.SliceImpl<>(List.of()));

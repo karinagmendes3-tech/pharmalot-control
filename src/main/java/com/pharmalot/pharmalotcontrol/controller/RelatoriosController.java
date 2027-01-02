@@ -1,6 +1,7 @@
 package com.pharmalot.pharmalotcontrol.controller;
 
 import com.pharmalot.pharmalotcontrol.model.OpBase;
+import com.pharmalot.pharmalotcontrol.model.ImplantacaoSemanal;
 import com.pharmalot.pharmalotcontrol.model.SemanaProjeto;
 import com.pharmalot.pharmalotcontrol.model.OpcoesProducao;
 import com.pharmalot.pharmalotcontrol.repository.OpBaseRepository;
@@ -56,9 +57,13 @@ public class RelatoriosController {
         boolean semanaInvalida = semana != null && (semana < 1 || semanaAtual == null || semana > semanaAtual);
         LocalDate semanaInicio = semana == null || semanaInvalida ? null : SemanaProjeto.segunda(semana);
         LocalDate semanaFim = semanaInicio == null ? null : semanaInicio.plusDays(6);
-        final LocalDate inicioEfetivo = semanaInicio == null || inicio != null && inicio.isAfter(semanaInicio) ? inicio : semanaInicio;
-        final LocalDate fimEfetivo = semanaFim == null || fim != null && fim.isBefore(semanaFim) ? fim : semanaFim;
-        boolean intervaloInvalido = semanaInvalida || inicioEfetivo != null && fimEfetivo != null && inicioEfetivo.isAfter(fimEfetivo);
+        LocalDate inicioPedido = semanaInicio == null || inicio != null && inicio.isAfter(semanaInicio) ? inicio : semanaInicio;
+        LocalDate fimPedido = semanaFim == null || fim != null && fim.isBefore(semanaFim) ? fim : semanaFim;
+        final LocalDate inicioEfetivo = inicioPedido == null || inicioPedido.isBefore(SemanaProjeto.INICIO)
+                ? SemanaProjeto.INICIO : inicioPedido;
+        final LocalDate fimEfetivo = fimPedido == null || fimPedido.isAfter(OpcoesProducao.hoje())
+                ? OpcoesProducao.hoje() : fimPedido;
+        boolean intervaloInvalido = semanaInvalida || inicioEfetivo.isAfter(fimEfetivo);
         model.addAttribute("inicioEfetivo", inicioEfetivo);
         model.addAttribute("fimEfetivo", fimEfetivo);
         model.addAttribute("inicioProjeto", SemanaProjeto.INICIO);
@@ -99,7 +104,7 @@ public class RelatoriosController {
             if (numeros.contains(numero)) {
                 processos.merge(rotulo(processo.getStatus()), 1, Integer::sum);
                 if ("Em andamento".equalsIgnoreCase(processo.getStatus())) {
-                    emAndamentoPorEtapa.computeIfAbsent(processo.getEtapa(), nome -> new HashSet<>()).add(numero);
+                    emAndamentoPorEtapa.computeIfAbsent(rotulo(processo.getEtapa()), nome -> new HashSet<>()).add(numero);
                 }
             }
         }
@@ -110,6 +115,7 @@ public class RelatoriosController {
         var registros = historico.findAllByOrderByDataHoraRegistroDesc();
         for (var registro : registros) {
             if ("Abandonado".equalsIgnoreCase(registro.getStatusProcesso())
+                    && registro.getOrdemProducao() != null
                     && numeros.contains(chave(registro.getOrdemProducao().getNumeroOp()))) {
                 abandonados++;
                 String justificativa = registro.getJustificativaSupervisor();
@@ -135,13 +141,15 @@ public class RelatoriosController {
         model.addAttribute("pendentes", pendentes);
         model.addAttribute("ultimaImportacao", base.stream().map(OpBase::getDataImportacao)
                 .filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null));
-        model.addAttribute("graficos", List.of(
-                Grafico.percentual("Status das OPs integradas", status),
-                Grafico.barras("Lotes integrados por semana de criação", evolucao),
+        var graficoEtapas = Grafico.ranking("OPs em andamento por etapa (exportação)", porEtapa);
+        model.addAttribute("graficoEtapas", graficoEtapas);
+        model.addAttribute("graficosComplementares", List.of(
+                Grafico.percentual("Status das OPs na exportação", status),
+                Grafico.barras("Lotes na exportação por semana de criação", evolucao),
                 Grafico.percentual("Situação dos processos exportados", processos),
-                Grafico.barras("OPs em andamento por etapa", porEtapa),
-                Grafico.barras("Justificativas registradas para abandonos", justificativas)
+                graficoEtapas
         ));
+        model.addAttribute("graficoJustificativas", Grafico.ranking("Justificativas de abandonos legados", justificativas));
         var resumoProjeto = projeto.resumir(registros, intervaloInvalido ? OpcoesProducao.hoje().plusDays(1) : inicioEfetivo,
                 intervaloInvalido ? OpcoesProducao.hoje() : fimEfetivo, lote ->
                 !intervaloInvalido && correspondeProduto(lote.codigoProduto(), lote.descricaoProduto(), termoProduto)
@@ -150,11 +158,16 @@ public class RelatoriosController {
         model.addAttribute("semanasProjeto", resumoProjeto.semanas());
         model.addAttribute("projetoMaximo", resumoProjeto.semanas().stream()
                 .mapToInt(IndicadoresProjetoService.Semana::total).max().orElse(1));
-        model.addAttribute("graficosProjeto", List.of(
-                Grafico.barras("Motivos de interrupção dos lotes", resumoProjeto.causas()),
-                Grafico.barras("Lotes por máquina informada", resumoProjeto.maquinas())
-        ));
-        model.addAttribute("implantacaoSemanal", implantacao.findAllByOrderBySemanaAsc());
+        var graficoMaquinas = Grafico.ranking("OPs por máquina informada (InfoTeuto)", resumoProjeto.maquinas());
+        model.addAttribute("graficoMaquinas", graficoMaquinas);
+        model.addAttribute("rankingsProducao", List.of(graficoMaquinas, graficoEtapas));
+        model.addAttribute("rankingsInterrupcoes", List.of(
+                Grafico.ranking("Motivos das interrupções atuais", resumoProjeto.causas()),
+                Grafico.ranking("Interrupções atuais por etapa", resumoProjeto.etapasInterrompidas())));
+        var semanasImplantacao = implantacao.findAllByOrderBySemanaAsc().stream()
+                .map(ImplantacaoLinha::de).toList();
+        model.addAttribute("implantacaoSemanal", semanasImplantacao);
+        model.addAttribute("implantacaoAtual", semanasImplantacao.isEmpty() ? null : semanasImplantacao.getLast());
         return "relatorios";
     }
 
@@ -189,9 +202,26 @@ public class RelatoriosController {
         return valor == null || valor.isBlank() ? "Sem status" : valor.strip();
     }
 
+    public record ImplantacaoLinha(int semana, int maquinasImplementadas, int opcenter, int papel,
+                                  int total, int percentualMaquinas, String percentualOpcenter) {
+        public static ImplantacaoLinha de(ImplantacaoSemanal linha) {
+            return new ImplantacaoLinha(linha.getSemana(), linha.getMaquinasImplementadas(),
+                    linha.getOpcenter(), linha.getPapel(), linha.getTotal(), linha.getPercentualMaquinas(),
+                    linha.getTotal() == 0 ? "—" : String.format(Locale.forLanguageTag("pt-BR"), "%.1f%%",
+                            100.0 * linha.getOpcenter() / linha.getTotal()));
+        }
+    }
+
     public record Barra(String rotulo, int quantidade, String percentual) {}
 
     public record Grafico(String titulo, int escala, List<Barra> barras) {
+        public List<Barra> principais(int limite) { return barras.stream().limit(limite).toList(); }
+        static Grafico ranking(String titulo, Map<String, Integer> valores) {
+            Map<String, Integer> emOrdem = new LinkedHashMap<>();
+            valores.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()
+                    .thenComparing(Map.Entry.comparingByKey())).forEach(e -> emOrdem.put(e.getKey(), e.getValue()));
+            return barras(titulo, emOrdem);
+        }
         static Grafico percentual(String titulo, Map<String, Integer> valores) {
             int total = valores.values().stream().mapToInt(Integer::intValue).sum();
             return new Grafico(titulo, Math.max(1, total), valores.entrySet().stream()
@@ -202,7 +232,7 @@ public class RelatoriosController {
 
         static Grafico barras(String titulo, Map<String, Integer> valores) {
             int maior = valores.values().stream().mapToInt(Integer::intValue).max().orElse(1);
-            return new Grafico(titulo, maior, valores.entrySet().stream()
+            return new Grafico(titulo, Math.max(1, maior), valores.entrySet().stream()
                     .map(item -> new Barra(item.getKey(), item.getValue(), null)).toList());
         }
     }
