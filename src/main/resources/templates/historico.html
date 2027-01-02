@@ -10,9 +10,10 @@
 <div class="dashboard">
     <aside th:replace="~{fragmentos/menu :: menu('historico')}"></aside>
     <main class="main-content historico">
-        <header class="page-header"><h1>Lotes atualizados</h1><p>Consulte os registros e acompanhe a validação dos status.</p></header>
+        <header class="page-header"><h1>Lotes atualizados</h1><p>Consulte os registros, corrija uma linha pelo lápis e acompanhe a validação dos status.</p></header>
         <p class="alert-success" th:if="${sucesso}" th:text="${sucesso}" role="status"></p>
         <p class="alert-warning" th:if="${erro}" th:text="${erro}" role="alert"></p>
+        <p id="mensagemEdicao" class="history-edit-message" role="status" aria-live="polite" hidden></p>
         <section class="history-panel" aria-label="Filtros do histórico">
             <div class="history-filters">
                 <label>Status do processo<select data-filter="status"><option value="">Todos</option><option th:each="s : ${statusProcessos}" th:text="${s}" th:value="${s}"></option></select></label>
@@ -28,24 +29,59 @@
         <p class="history-panel" id="semRegistros" th:hidden="${!#lists.isEmpty(registros)}">Nenhum registro encontrado.</p>
         <div class="history-panel history-table-wrapper" th:unless="${#lists.isEmpty(registros)}">
             <table class="history-table tabela-cartoes" id="historicoTabela">
-                <thead><tr><th scope="col" aria-label="Editar">Editar</th><th>Data</th><th>Semana</th><th>OP</th><th>Produto</th><th>Lote</th><th>Etapa</th><th>Status</th><th>Motivo da interrupção</th><th>Desvios</th><th>Operador</th><th>Observação / Foto</th><th>Validação</th></tr></thead>
+                <thead><tr><th scope="col">Editar / Salvar</th><th>Data</th><th>Semana</th><th>OP</th><th>Produto</th><th>Lote</th><th>Etapa</th><th>Status</th><th>Motivo da interrupção</th><th>Desvios</th><th>Operador</th><th>Observação / Foto</th><th>Validação</th></tr></thead>
                 <tbody>
                 <tr th:each="r : ${registros}"
-                    th:attr="data-data=${r.dataExibicao},data-semana=${r.semanaAtualizacao},data-op=${r.ordemProducao.numeroOp},data-produto=|${r.codigoProdutoNaAtualizacao ?: r.ordemProducao.codigoProduto ?: ''} ${r.produtoNaAtualizacao ?: r.ordemProducao.descricaoProduto ?: ''}|,data-lote=${r.loteNaAtualizacao ?: r.ordemProducao.lote},data-etapa=${r.etapa},data-status=${r.statusProcesso}">
-                    <td data-rotulo="Editar"><a class="history-editar" th:href="@{/producao/editar(historicoId=${r.id})}" th:attr="aria-label=|Atualizar OP ${r.ordemProducao.numeroOp}|" title="Atualizar lote">✎</a></td>
-                    <td data-rotulo="Data" th:text="${r.dataExibicao == null ? '—' : #temporals.format(r.dataExibicao, 'dd/MM/yyyy')}"></td>
-                    <td data-rotulo="Semana" th:text="${r.semanaAtualizacao == null ? '—' : r.semanaAtualizacao}"></td>
+                    th:attr="data-id=${r.id},data-data=${r.dataExibicao},data-semana=${r.semanaAtualizacao},data-op=${r.ordemProducao.numeroOp},data-produto=|${r.codigoProdutoNaAtualizacao ?: r.ordemProducao.codigoProduto ?: ''} ${r.produtoNaAtualizacao ?: r.ordemProducao.descricaoProduto ?: ''}|,data-lote=${r.loteNaAtualizacao ?: r.ordemProducao.lote},data-etapa=${r.etapa},data-status=${r.statusProcesso}">
+                    <td data-rotulo="Editar / Salvar">
+                        <form th:action="@{/historico/editar}" method="post" th:id="|editar-${r.id}|" class="history-inline-form">
+                            <input type="hidden" name="historicoId" th:value="${r.id}">
+                            <input type="hidden" name="tokenEdicao" th:value="${r.tokenEdicao}">
+                            <div class="history-edit-actions">
+                                <button type="button" class="history-editar" th:attr="aria-label=|Editar OP ${r.ordemProducao.numeroOp}|" title="Editar nesta linha">✎</button>
+                                <button type="submit" class="history-salvar" th:attr="aria-label=|Salvar OP ${r.ordemProducao.numeroOp}|" title="Salvar alterações" disabled>💾</button>
+                            </div>
+                        </form>
+                    </td>
+                    <td data-rotulo="Data">
+                        <span class="history-read" th:text="${r.dataExibicao == null ? '—' : #temporals.format(r.dataExibicao, 'dd/MM/yyyy')}"></span>
+                        <input hidden disabled class="history-field" type="date" name="dataAtualizacao" aria-label="Data da atualização" th:attr="form=|editar-${r.id}|,max=${hoje}" th:value="${r.dataExibicao}" required>
+                    </td>
+                    <td data-rotulo="Semana" class="history-semana" th:text="${r.semanaAtualizacao == null ? '—' : r.semanaAtualizacao}"></td>
                     <td data-rotulo="OP" th:text="${r.ordemProducao.numeroOp}"></td>
                     <td data-rotulo="Produto" th:text="${r.produtoNaAtualizacao ?: r.ordemProducao.descricaoProduto ?: '—'}"></td>
                     <td data-rotulo="Lote" th:text="${r.loteNaAtualizacao ?: r.ordemProducao.lote ?: '—'}"></td>
-                    <td data-rotulo="Etapa" th:text="${r.etapa}"></td>
-                    <td data-rotulo="Status"><span class="history-status" th:classappend="${r.statusProcesso == 'Concluído' ? 'history-concluido' : (r.statusProcesso == 'Interrompido' ? 'history-interrompido' : 'history-andamento')}" th:text="${r.statusProcesso}"></span></td>
-                    <td data-rotulo="Motivo da interrupção" th:text="${r.motivoInterrupcao ?: '—'}"></td>
+                    <td data-rotulo="Etapa">
+                        <span class="history-read" th:text="${r.etapa ?: '—'}"></span>
+                        <select hidden disabled class="history-field" name="etapa" aria-label="Etapa" th:attr="form=|editar-${r.id}|">
+                            <option th:if="${r.etapa == null or !etapas.contains(r.etapa)}" th:value="${r.etapa ?: ''}" th:text="${r.etapa ?: 'Sem etapa'}" selected></option>
+                            <option th:each="e : ${etapas}" th:value="${e}" th:text="${e}" th:selected="${e == r.etapa}"></option>
+                        </select>
+                    </td>
+                    <td data-rotulo="Status"><span class="history-read history-status" th:classappend="${r.statusProcesso == 'Concluído' ? 'history-concluido' : (r.statusProcesso == 'Interrompido' ? 'history-interrompido' : 'history-andamento')}" th:text="${r.statusProcesso ?: '—'}"></span>
+                        <select hidden disabled class="history-field" name="statusProcesso" aria-label="Status do processo" th:attr="form=|editar-${r.id}|">
+                            <option th:if="${r.statusProcesso == null or !statusProcessos.contains(r.statusProcesso)}" th:value="${r.statusProcesso ?: ''}" th:text="${r.statusProcesso ?: 'Sem status'}" selected></option>
+                            <option th:each="s : ${statusProcessos}" th:value="${s}" th:text="${s}" th:selected="${s == r.statusProcesso}"></option>
+                        </select>
+                    </td>
+                    <td data-rotulo="Motivo da interrupção">
+                        <span class="history-read" th:text="${r.motivoInterrupcao ?: '—'}"></span>
+                        <select hidden disabled class="history-field history-motivo" name="motivoInterrupcao" aria-label="Motivo da interrupção" th:attr="form=|editar-${r.id}|">
+                            <option value="" th:selected="${r.motivoInterrupcao == null or r.motivoInterrupcao == ''}">Selecione</option>
+                            <option th:if="${r.motivoInterrupcao != null and r.motivoInterrupcao != '' and !motivos.contains(r.motivoInterrupcao)}" th:value="${r.motivoInterrupcao}" th:text="${r.motivoInterrupcao}" selected></option>
+                            <option th:each="m : ${motivos}" th:value="${m}" th:text="${m}" th:selected="${m == r.motivoInterrupcao}"></option>
+                        </select>
+                        <span class="history-motivo-vazio" hidden>—</span>
+                    </td>
                     <td data-rotulo="Desvios" th:text="${r.quantidadeDesvios == null ? '—' : r.quantidadeDesvios}"></td>
                     <td data-rotulo="Operador" th:text="${r.operador}"></td>
                     <td data-rotulo="Observação / Foto">
                         <div class="history-observacao">
-                            <span th:text="${r.observacao ?: '—'}"></span>
+                            <span class="history-read history-texto" th:text="${r.observacao ?: '—'}"></span>
+                            <div class="history-observacao-edit" hidden>
+                                <textarea disabled class="history-field" name="observacao" aria-label="Observação" placeholder="Digite a observação" rows="4" maxlength="255" th:attr="form=|editar-${r.id}|" th:text="${r.observacao ?: ''}"></textarea>
+                                <small class="history-contador" aria-live="off"></small>
+                            </div>
                             <a class="history-foto" th:if="${registrosComEvidencia != null and registrosComEvidencia.contains(r.id)}"
                                th:href="@{/historico/foto/{id}(id=${r.id})}" target="_blank" rel="noopener"
                                th:attr="data-op=${r.ordemProducao.numeroOp},data-data=${r.dataExibicao == null ? '' : #temporals.format(r.dataExibicao, 'dd/MM/yyyy')},aria-label=|Ver foto do erro da OP ${r.ordemProducao.numeroOp}|"
@@ -59,10 +95,13 @@
                         <div th:if="${r.validadoEm == null and r.statusProcesso != null and statusProcessos.contains(r.statusProcesso)}">
                             <form th:if="${podeValidar}" th:action="@{/historico/validar}" method="post">
                                 <input type="hidden" name="historicoId" th:value="${r.id}">
+                                <input type="hidden" name="tokenEdicao" th:value="${r.tokenEdicao}">
                                 <button class="btn-primary" type="submit">Validar</button>
                             </form>
                             <span th:unless="${podeValidar}">Pendente</span>
                         </div>
+                        <button type="button" class="history-revisoes" th:if="${registrosComRevisoes != null and registrosComRevisoes.contains(r.id)}"
+                                th:attr="data-url=@{/historico/revisoes/{id}(id=${r.id})},data-op=${r.ordemProducao.numeroOp}" aria-haspopup="dialog">Ver alterações</button>
                         <details th:if="${r.statusProcesso == 'Abandonado'}">
                             <summary>Registro antigo</summary>
                             <p th:if="${r.justificativaSupervisor}" th:text="${r.justificativaSupervisor}"></p>
@@ -78,6 +117,13 @@
                 </tbody>
             </table>
         </div>
+        <dialog id="visualizarRevisoes" class="history-dialog-foto" aria-labelledby="tituloRevisoes">
+            <div class="history-dialog-cabecalho">
+                <h2 id="tituloRevisoes">Alterações do registro</h2>
+                <button type="button" id="fecharRevisoes" aria-label="Fechar">×</button>
+            </div>
+            <div id="listaRevisoes" aria-live="polite"></div>
+        </dialog>
         <dialog id="visualizarEvidencia" class="history-dialog-foto" aria-labelledby="tituloFotoHistorico">
             <div class="history-dialog-cabecalho">
                 <div><h2 id="tituloFotoHistorico">Foto do erro</h2><p id="dataFotoHistorico"></p></div>
@@ -110,6 +156,197 @@
     document.getElementById('limpar').addEventListener('click', () => {
         filtros.forEach(filtro => filtro.value = ''); aplicarFiltros();
     });
+    // Correção local: uma linha de cada vez. O formulário inclui o token CSRF do Thymeleaf.
+    let linhaEditando = null;
+    let salvando = false;
+    const mensagemEdicao = document.getElementById('mensagemEdicao');
+    const limparFiltros = document.getElementById('limpar');
+    const chaveEstado = 'opcenter-historico-edicao';
+    function mostrarMensagem(texto, erro = false) {
+        mensagemEdicao.textContent = texto;
+        mensagemEdicao.classList.toggle('history-edit-error', erro);
+        mensagemEdicao.hidden = false;
+    }
+    function semanaDaData(data) {
+        if (!data) return '—';
+        const inicio = Date.UTC(2026, 7, 3);
+        const dia = Date.parse(data + 'T00:00:00Z');
+        const numero = Math.floor((dia - inicio) / 604800000) + 1;
+        return numero > 0 ? numero : '—';
+    }
+    function ajustarMotivo(linha) {
+        const status = linha.querySelector('[name="statusProcesso"]');
+        const motivo = linha.querySelector('[name="motivoInterrupcao"]');
+        const exibir = status.value === 'Interrompido';
+        motivo.hidden = !exibir;
+        motivo.disabled = !exibir;
+        linha.querySelector('.history-motivo-vazio').hidden = exibir;
+        const mudouDados = status.value !== status.dataset.original ||
+            linha.querySelector('[name="etapa"]').value !== linha.querySelector('[name="etapa"]').dataset.original ||
+            linha.querySelector('[name="dataAtualizacao"]').value !== linha.querySelector('[name="dataAtualizacao"]').dataset.original ||
+            motivo.value !== motivo.dataset.original;
+        motivo.required = exibir && mudouDados;
+    }
+    function contador(linha) {
+        const campo = linha.querySelector('[name="observacao"]');
+        linha.querySelector('.history-contador').textContent = campo.value.length + '/255';
+    }
+    function ativarEdicao(linha) {
+        linhaEditando = linha;
+        linha.classList.add('history-editing');
+        linha.querySelectorAll('.history-read').forEach(e => e.hidden = true);
+        linha.querySelectorAll('.history-field').forEach(e => {
+            e.dataset.original = e.value;
+            e.disabled = false;
+            e.hidden = false;
+        });
+        linha.querySelector('.history-observacao-edit').hidden = false;
+        linha.querySelector('.history-salvar').disabled = false;
+        const lapis = linha.querySelector('.history-editar');
+        lapis.textContent = '×';
+        lapis.title = 'Cancelar edição';
+        lapis.setAttribute('aria-label', 'Cancelar edição da OP ' + linha.dataset.op);
+        // Evita que a linha em edição desapareça devido a mudanças dos filtros ou validação concorrente local.
+        filtros.forEach(f => f.disabled = true);
+        limparFiltros.disabled = true;
+        linha.querySelectorAll('form:not(.history-inline-form) button').forEach(b => b.disabled = true);
+        ajustarMotivo(linha);
+        contador(linha);
+        mostrarMensagem('Editando OP ' + linha.dataset.op + '. Altere os campos desejados e clique no disquete para salvar. O × cancela.');
+        linha.querySelector('[name="observacao"]').focus({preventScroll:true});
+    }
+    function cancelarEdicao(linha) {
+        linha.querySelectorAll('.history-field').forEach(e => {
+            e.value = e.dataset.original;
+            e.disabled = true;
+            e.hidden = true;
+        });
+        linha.querySelectorAll('.history-read').forEach(e => e.hidden = false);
+        linha.querySelector('.history-observacao-edit').hidden = true;
+        linha.querySelector('.history-motivo-vazio').hidden = true;
+        linha.querySelector('.history-semana').textContent = linha.dataset.semana || '—';
+        linha.querySelector('.history-salvar').disabled = true;
+        const lapis = linha.querySelector('.history-editar');
+        lapis.textContent = '✎';
+        lapis.title = 'Editar nesta linha';
+        lapis.setAttribute('aria-label', 'Editar OP ' + linha.dataset.op);
+        linha.classList.remove('history-editing');
+        linhaEditando = null;
+        filtros.forEach(f => f.disabled = false);
+        limparFiltros.disabled = false;
+        linha.querySelectorAll('form:not(.history-inline-form) button').forEach(b => b.disabled = false);
+        mostrarMensagem('Edição cancelada.');
+    }
+    function restaurarEstado() {
+        try {
+            const salvo = sessionStorage.getItem(chaveEstado);
+            if (!salvo) return;
+            sessionStorage.removeItem(chaveEstado);
+            const estado = JSON.parse(salvo);
+            filtros.forEach(f => f.value = estado.filtros[f.dataset.filter] || '');
+            aplicarFiltros();
+            mostrarMensagem(estado.mensagem);
+            requestAnimationFrame(() => { window.scrollTo(0, estado.scrollY || 0);
+                const wrapper = document.querySelector('.history-table-wrapper');
+                if (wrapper) wrapper.scrollLeft = estado.scrollX || 0;
+            });
+        } catch (_) { }
+    }
+    restaurarEstado();
+    linhas.forEach(linha => {
+        const formulario = linha.querySelector('.history-inline-form');
+        const lapis = linha.querySelector('.history-editar');
+        const botaoSalvar = linha.querySelector('.history-salvar');
+        lapis.addEventListener('click', () => {
+            if (salvando) return;
+            if (linhaEditando === linha) cancelarEdicao(linha);
+            else if (linhaEditando) mostrarMensagem('Salve ou cancele a edição em andamento antes de editar outra linha.', true);
+            else ativarEdicao(linha);
+        });
+        linha.querySelectorAll('.history-field').forEach(campo => campo.addEventListener('input', () => {
+            if (campo.name === 'observacao') contador(linha);
+            else {
+                ajustarMotivo(linha);
+                linha.querySelector('.history-semana').textContent = semanaDaData(linha.querySelector('[name="dataAtualizacao"]').value);
+            }
+        }));
+        formulario.addEventListener('submit', async evento => {
+            evento.preventDefault();
+            if (linhaEditando !== linha || salvando) return;
+            if (!formulario.reportValidity()) return;
+            salvando = true;
+            botaoSalvar.disabled = lapis.disabled = true;
+            // Recolhe antes de bloquear os campos, incluindo CSRF e IDs ocultos.
+            const dados = new URLSearchParams(new FormData(formulario));
+            linha.querySelectorAll('.history-field').forEach(e => e.disabled = true);
+            mostrarMensagem('Salvando alterações…');
+            try {
+                const resposta = await fetch(formulario.action, {method:'POST', body:dados,
+                    credentials:'same-origin', headers:{'Accept':'application/json'}});
+                const tipo = resposta.headers.get('content-type') || '';
+                if (!tipo.includes('application/json')) throw new Error('Não foi possível salvar. Confira sua sessão e tente novamente.');
+                const resultado = await resposta.json();
+                if (!resposta.ok) throw new Error(resultado.mensagem || 'Não foi possível salvar.');
+                // Recarrega apenas esta mesma aba para refletir a validação e os valores do banco.
+                try { sessionStorage.setItem(chaveEstado, JSON.stringify({
+                    filtros:Object.fromEntries(filtros.map(f => [f.dataset.filter, f.value])),
+                    scrollY:window.scrollY, scrollX:document.querySelector('.history-table-wrapper')?.scrollLeft,
+                    mensagem:resultado.mensagem
+                })); } catch (_) {}
+                mostrarMensagem(resultado.mensagem);
+                window.location.reload();
+            } catch (erro) {
+                salvando = false;
+                botaoSalvar.disabled = lapis.disabled = false;
+                linha.querySelectorAll('.history-field').forEach(e => e.disabled = false);
+                ajustarMotivo(linha);
+                mostrarMensagem(erro.message || 'Não foi possível salvar. Tente novamente.', true);
+            }
+        });
+    });
+
+    const dialogRevisoes = document.getElementById('visualizarRevisoes');
+    const listaRevisoes = document.getElementById('listaRevisoes');
+    let requisicaoRevisao = 0;
+    document.querySelectorAll('.history-revisoes').forEach(botao => botao.addEventListener('click', async () => {
+        const numero = ++requisicaoRevisao;
+        document.getElementById('tituloRevisoes').textContent = 'Alterações · OP ' + botao.dataset.op;
+        listaRevisoes.textContent = 'Carregando alterações…';
+        dialogRevisoes.showModal();
+        try {
+            const resposta = await fetch(botao.dataset.url, {credentials:'same-origin', headers:{'Accept':'application/json'}});
+            if (!resposta.ok || !(resposta.headers.get('content-type') || '').includes('application/json')) throw new Error();
+            const registros = await resposta.json();
+            if (numero !== requisicaoRevisao || !dialogRevisoes.open) return;
+            listaRevisoes.replaceChildren();
+            if (!registros.length) listaRevisoes.textContent = 'Nenhuma alteração registrada.';
+            registros.forEach(r => {
+                const artigo = document.createElement('article');
+                artigo.className = 'history-revisao-card';
+                const autor = document.createElement('h3');
+                autor.textContent = r.usuario + ' · ' + r.dataHora;
+                artigo.append(autor);
+                const comparacao = document.createElement('div');
+                comparacao.className = 'history-revisao-comparacao';
+                for (const [rotulo, valor] of Object.entries({Antes:r.anterior, Depois:r.posterior})) {
+                    const bloco = document.createElement('section');
+                    const titulo = document.createElement('strong');
+                    titulo.textContent = rotulo;
+                    const texto = document.createElement('p');
+                    texto.textContent = valor;
+                    bloco.append(titulo,texto);
+                    comparacao.append(bloco);
+                }
+                artigo.append(comparacao);
+                listaRevisoes.append(artigo);
+            });
+        } catch (_) {
+            if (numero === requisicaoRevisao) listaRevisoes.textContent = 'Não foi possível carregar as alterações.';
+        }
+    }));
+    document.getElementById('fecharRevisoes').addEventListener('click', () => dialogRevisoes.close());
+    dialogRevisoes.addEventListener('close', () => requisicaoRevisao++);
+
     const dialogFoto = document.getElementById('visualizarEvidencia');
     const imagemFoto = document.getElementById('imagemFotoHistorico');
     const mensagemFoto = document.getElementById('mensagemFotoHistorico');

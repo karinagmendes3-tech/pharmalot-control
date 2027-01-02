@@ -4,6 +4,12 @@ import jakarta.persistence.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.Objects;
+import java.time.format.DateTimeFormatter;
 
 @Entity
 @Table(name = "historico_producao")
@@ -83,6 +89,39 @@ public class HistoricoProducao {
         if (validadoEm != null) throw new IllegalStateException("Registro já validado.");
         validadoPor = usuario;
         validadoEm = OpcoesProducao.agora();
+    }
+
+    public void invalidarValidacao() {
+        validadoPor = null;
+        validadoEm = null;
+    }
+
+    // Token de concorrência sem mudar os registros legados ou acrescentar coluna de versão.
+    public String getTokenEdicao() {
+        try {
+            var digest = MessageDigest.getInstance("SHA-256");
+            for (Object campo : new Object[]{id, getDataExibicao(), etapa, statusProcesso, motivoInterrupcao,
+                    observacao, validadoPor, validadoEm, justificativaSupervisor, supervisorResponsavel, dataHoraJustificativa}) {
+                if (campo == null) { digest.update((byte) 0); continue; }
+                digest.update((byte) 1);
+                byte[] dados = campo.toString().getBytes(StandardCharsets.UTF_8);
+                digest.update(java.nio.ByteBuffer.allocate(4).putInt(dados.length).array());
+                digest.update(dados);
+            }
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+    }
+
+    public String estadoParaRevisao() {
+        var data = getDataExibicao();
+        var formato = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
+        return String.join("\n",
+                "Data da atualização: " + (data == null ? "—" : data.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))),
+                "Etapa: " + Objects.toString(etapa, "—"),
+                "Status: " + Objects.toString(statusProcesso, "—"),
+                "Motivo: " + Objects.toString(motivoInterrupcao, "—"),
+                "Observação: " + Objects.toString(observacao, "—"),
+                "Validação: " + (validadoEm == null ? "Pendente" : Objects.toString(validadoPor, "—") + " · " + validadoEm.format(formato)));
     }
 
     public LocalDate getDataProducao() { return dataProducao; }

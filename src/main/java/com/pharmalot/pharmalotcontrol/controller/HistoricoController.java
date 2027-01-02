@@ -10,6 +10,10 @@ import org.springframework.stereotype.Controller;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.dao.DataAccessException;
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDate;
+import java.util.Map;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.ui.Model;
 
@@ -46,6 +50,9 @@ public class HistoricoController {
                 registros
         );
 
+        model.addAttribute("registrosComRevisoes", producaoService.registrosComRevisoes());
+        model.addAttribute("motivos", OpcoesProducao.MOTIVOS);
+        model.addAttribute("hoje", OpcoesProducao.hoje());
         model.addAttribute("registrosComEvidencia", producaoService.registrosComEvidencia());
         model.addAttribute("etapas", OpcoesProducao.ETAPAS);
         model.addAttribute("semanasFiltro", SemanaProjeto.periodos());
@@ -68,10 +75,35 @@ public class HistoricoController {
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
-    @PostMapping("/historico/validar")
-    public String validar(@RequestParam Long historicoId, Principal principal, RedirectAttributes mensagens) {
+    @PostMapping("/historico/editar")
+    public ResponseEntity<Map<String, String>> corrigir(@RequestParam Long historicoId,
+            @RequestParam String tokenEdicao,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataAtualizacao,
+            @RequestParam(defaultValue = "") String etapa, @RequestParam(defaultValue = "") String statusProcesso,
+            @RequestParam(defaultValue = "") String motivoInterrupcao,
+            @RequestParam(defaultValue = "") String observacao, Principal principal) {
         try {
-            producaoService.validarRegistro(historicoId, principal.getName());
+            boolean alterado = producaoService.corrigirHistorico(historicoId, tokenEdicao, dataAtualizacao,
+                    etapa, statusProcesso, motivoInterrupcao, observacao, principal.getName());
+            return ResponseEntity.ok(Map.of("mensagem", alterado ? "Alterações salvas com sucesso." : "Nenhuma alteração para salvar."));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(409).body(Map.of("mensagem", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("mensagem", e.getMessage()));
+        } catch (DataAccessException e) {
+            return ResponseEntity.status(503).body(Map.of("mensagem", "Não foi possível salvar. Tente novamente."));
+        }
+    }
+
+    @GetMapping("/historico/revisoes/{id}")
+    public ResponseEntity<List<ProducaoService.RevisaoExibicao>> revisoes(@PathVariable Long id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(producaoService.buscarRevisoes(id));
+    }
+
+    @PostMapping("/historico/validar")
+    public String validar(@RequestParam Long historicoId, @RequestParam String tokenEdicao, Principal principal, RedirectAttributes mensagens) {
+        try {
+            producaoService.validarRegistro(historicoId, principal.getName(), tokenEdicao);
             mensagens.addFlashAttribute("sucesso", "Status validado com sucesso.");
         } catch (IllegalArgumentException | IllegalStateException e) {
             mensagens.addFlashAttribute("erro", e.getMessage());

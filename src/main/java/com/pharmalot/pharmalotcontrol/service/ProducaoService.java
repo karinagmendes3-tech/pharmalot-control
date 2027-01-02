@@ -5,6 +5,9 @@ import com.pharmalot.pharmalotcontrol.model.OpBase;
 import com.pharmalot.pharmalotcontrol.model.OpcoesProducao;
 import java.util.LinkedHashMap;
 import java.util.Set;
+import java.util.Objects;
+import com.pharmalot.pharmalotcontrol.model.RevisaoHistoricoProducao;
+import com.pharmalot.pharmalotcontrol.repository.RevisaoHistoricoProducaoRepository;
 import com.pharmalot.pharmalotcontrol.model.EvidenciaProducao;
 import com.pharmalot.pharmalotcontrol.repository.EvidenciaProducaoRepository;
 import org.springframework.transaction.annotation.Isolation;
@@ -30,12 +33,13 @@ public class ProducaoService {
     private final AuditoriaService auditoria;
     private final ProducaoInfoTeutoRepository infoTeuto;
     private final EvidenciaProducaoRepository evidencias;
+    private final RevisaoHistoricoProducaoRepository revisoes;
 
     public ProducaoService(
             OrdemProducaoRepository ordemRepository,
             HistoricoProducaoRepository historicoRepository,
             OpBaseService opBaseService, AuditoriaService auditoria, ProducaoInfoTeutoRepository infoTeuto,
-            EvidenciaProducaoRepository evidencias) {
+            EvidenciaProducaoRepository evidencias, RevisaoHistoricoProducaoRepository revisoes) {
 
         this.ordemRepository = ordemRepository;
         this.historicoRepository = historicoRepository;
@@ -43,6 +47,7 @@ public class ProducaoService {
         this.auditoria = auditoria;
         this.infoTeuto = infoTeuto;
         this.evidencias = evidencias;
+        this.revisoes = revisoes;
     }
 
 
@@ -223,6 +228,84 @@ public class ProducaoService {
         return salva;
     }
 
+    // Correção da linha: não cria outra atualização produtiva e não altera a imagem existente.
+    @Transactional
+    public boolean corrigirHistorico(Long id, String token, LocalDate data, String etapa,
+            String status, String motivo, String observacao, String usuario) {
+        var registro = historicoRepository.bloquearPorId(id)
+                .orElseThrow(() -> new IllegalArgumentException("Registro não encontrado."));
+        conferirToken(registro, token);
+        if (data == null || data.isAfter(OpcoesProducao.hoje()))
+            throw new IllegalArgumentException("Informe uma data de atualização até hoje.");
+
+        // Dados legados podem ser mantidos ao corrigir somente a observação.
+        String etapaNova = Objects.equals(Objects.toString(registro.getEtapa(), ""), etapa)
+                ? registro.getEtapa() : OpcoesProducao.exigir(OpcoesProducao.ETAPAS, etapa, "Selecione a etapa.");
+        String statusNovo = Objects.equals(Objects.toString(registro.getStatusProcesso(), ""), status)
+                ? registro.getStatusProcesso() : OpcoesProducao.exigir(OpcoesProducao.STATUS, status, "Selecione o status.");
+        String motivoNovo;
+        if ("Interrompido".equals(statusNovo)) {
+            if (Objects.equals(statusNovo, registro.getStatusProcesso())
+                    && Objects.equals(Objects.toString(registro.getMotivoInterrupcao(), ""), motivo)) {
+                motivoNovo = registro.getMotivoInterrupcao();
+            } else {
+                motivoNovo = OpcoesProducao.exigir(OpcoesProducao.MOTIVOS, motivo, "Selecione o motivo da interrupção.");
+            }
+        } else {
+            motivoNovo = Objects.equals(statusNovo, registro.getStatusProcesso())
+                    ? registro.getMotivoInterrupcao() : null;
+        }
+
+        String observacaoNova = observacao == null ? "" : observacao.strip();
+        if (observacaoNova.length() > 255)
+            throw new IllegalArgumentException("A observação pode ter até 255 caracteres.");
+        boolean dadosAlterados = !Objects.equals(data, registro.getDataExibicao())
+                || !Objects.equals(etapaNova, registro.getEtapa())
+                || !Objects.equals(statusNovo, registro.getStatusProcesso())
+                || !Objects.equals(motivoNovo, registro.getMotivoInterrupcao());
+        boolean textoAlterado = !Objects.equals(observacaoNova, Objects.toString(registro.getObservacao(), "").strip());
+        if (!dadosAlterados && !textoAlterado) return false;
+        // Não permite mudar dados produtivos para combinações incompletas/legadas.
+        if (dadosAlterados) {
+            OpcoesProducao.exigir(OpcoesProducao.ETAPAS, etapaNova, "Selecione uma etapa válida.");
+            OpcoesProducao.exigir(OpcoesProducao.STATUS, statusNovo, "Selecione um status válido.");
+            if ("Interrompido".equals(statusNovo))
+                motivoNovo = OpcoesProducao.exigir(OpcoesProducao.MOTIVOS, motivoNovo, "Selecione o motivo da interrupção.");
+        }
+        String anterior = registro.estadoParaRevisao();
+        if (dadosAlterados) {
+            registro.setDataAtualizacao(data);
+            registro.setEtapa(etapaNova);
+            registro.setStatusProcesso(statusNovo);
+            registro.setMotivoInterrupcao(motivoNovo);
+            // Validação refere-se ao status/etapa/data/motivo. Observação isolada não a desfaz.
+            registro.invalidarValidacao();
+        }
+        if (textoAlterado) registro.setObservacao(observacaoNova.isEmpty() ? null : observacaoNova);
+        revisoes.save(new RevisaoHistoricoProducao(registro, usuario, anterior, registro.estadoParaRevisao()));
+        auditoria.registrar(usuario, "Registro corrigido", "OP %s · Registro %s"
+                .formatted(registro.getOrdemProducao().getNumeroOp(), id));
+        return true;
+    }
+
+    private static void conferirToken(HistoricoProducao registro, String token) {
+        if (!registro.getTokenEdicao().equals(token))
+            throw new IllegalStateException("Este registro foi alterado por outro usuário. Atualize a página antes de editar novamente.");
+    }
+
+    @Transactional(readOnly = true)
+    public Set<Long> registrosComRevisoes() { return Set.copyOf(revisoes.idsComRevisoes()); }
+
+    @Transactional(readOnly = true)
+    public List<RevisaoExibicao> buscarRevisoes(Long id) {
+        var formato = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
+        return revisoes.findByHistorico_IdOrderByDataHoraDescIdDesc(id).stream()
+                .map(r -> new RevisaoExibicao(r.getUsuario(), r.getDataHora().format(formato),
+                        r.getAnterior(), r.getPosterior())).toList();
+    }
+
+    public record RevisaoExibicao(String usuario, String dataHora, String anterior, String posterior) {}
+
     @Transactional(readOnly = true)
     public Set<Long> registrosComEvidencia() {
         return Set.copyOf(evidencias.idsComEvidencia());
@@ -241,8 +324,14 @@ public class ProducaoService {
 
     @Transactional
     public void validarRegistro(Long id, String usuario) {
+        validarRegistro(id, usuario, null);
+    }
+
+    @Transactional
+    public void validarRegistro(Long id, String usuario, String token) {
         var registro = historicoRepository.bloquearPorId(id)
                 .orElseThrow(() -> new IllegalArgumentException("Registro não encontrado."));
+        if (token != null) conferirToken(registro, token);
         if (OpcoesProducao.opcao(OpcoesProducao.STATUS, registro.getStatusProcesso()).isEmpty())
             throw new IllegalArgumentException("Este registro usa um status antigo e não pode ser validado.");
         registro.validar(usuario);
@@ -287,7 +376,7 @@ public class ProducaoService {
 
         HistoricoProducao historico =
                 historicoRepository
-                        .findById(historicoId)
+                        .bloquearPorId(historicoId)
                         .orElseThrow(
                                 () -> new IllegalArgumentException(
                                         "Registro de histórico não encontrado."

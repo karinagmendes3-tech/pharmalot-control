@@ -40,9 +40,15 @@ public final class CenariosPaginas {
   try { var campo=HistoricoProducao.class.getDeclaredField("id"); campo.setAccessible(true); campo.set(r,1L); }
   catch (ReflectiveOperationException e) {throw new AssertionError(e);}
   c.setVariable("registrosComEvidencia", Set.of(1L));
+  c.setVariable("registrosComRevisoes", Set.of(1L));
   c.setVariable("registros",List.of(r)); c.setVariable("podeValidar",true);
   html=engine.process("historico",c);
-  if(!html.contains("data-semana=\"1\"")||!html.contains("/producao/editar")||!html.contains("/historico/foto/1"))throw new AssertionError("Histórico: semana e lápis");
+  if(!html.contains("data-semana=\"1\"")||!html.contains("/historico/editar")||!html.contains("form=\"editar-1\"")||!html.contains("name=\"tokenEdicao\"")||!html.contains("name=\"observacao\"")||!html.contains("/historico/revisoes/1")||html.contains("/producao/editar")||!html.contains("/historico/foto/1"))throw new AssertionError("Histórico: semana e lápis");
+  r.setMotivoInterrupcao(null);
+  r.setStatusProcesso("Abandonado");
+  html=engine.process("historico",c);
+  if(!html.contains("Registro antigo")||!html.contains("Abandonado")) throw new AssertionError("Legado");
+  c.setVariable("registros",List.of()); engine.process("historico",c);
   System.out.println("historico OK");
   var semana=new IndicadoresProjetoService.Semana(1,"03/08/2026","09/08/2026",1,2,3,4);
   c.setVariable("resumoProjeto",new IndicadoresProjetoService.Resumo(List.of(semana),1,2,3,4,Map.of(),Map.of()));

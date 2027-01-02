@@ -92,7 +92,14 @@ public final class CenariosMelhorias {
             case "findByHistorico_Id" -> Optional.ofNullable(fotos.get(a[0]));
             default -> throw new AssertionError(m);
         });
-        var servico = new ProducaoService(ordens,hist,new OpBaseService(bases),audit,info,evidencias);
+        var revisoesSalvas = new ArrayList<RevisaoHistoricoProducao>();
+        var revisoes = repositorio(RevisaoHistoricoProducaoRepository.class,(m,a)->switch(m) {
+            case "save" -> { var revisao = (RevisaoHistoricoProducao)a[0]; revisoesSalvas.add(revisao); yield revisao; }
+            case "idsComRevisoes" -> revisoesSalvas.isEmpty() ? List.of() : List.of(1L);
+            case "findByHistorico_IdOrderByDataHoraDescIdDesc" -> List.copyOf(revisoesSalvas.reversed());
+            default -> throw new AssertionError(m);
+        });
+        var servico = new ProducaoService(ordens,hist,new OpBaseService(bases),audit,info,evidencias,revisoes);
         String jpeg;
         try {
             var imagem = new java.awt.image.BufferedImage(60,40,java.awt.image.BufferedImage.TYPE_INT_RGB);
@@ -151,6 +158,41 @@ public final class CenariosMelhorias {
                 "Concluído","","assistente","",dia);
         conferir(importada.getCodigoProduto().equals("COD") && importada.getLote().equals("LT-300")
                 && registros.getLast().getQuantidadeDesvios()==4, "Proteção e desvios da base importada");
+        // Corrigir a linha selecionada não acrescenta outra etapa nem perde a foto.
+        var original = registros.getFirst();
+        int quantidadeAnterior = registros.size();
+        String tokenOriginal = original.getTokenEdicao();
+        conferir(servico.corrigirHistorico(1L,tokenOriginal,dia,"Encapsulamento","Interrompido","ERRO NO SISTEMA",
+                "Complemento da investigação","supervisor"), "Salvou observação");
+        conferir(original.getObservacao().equals("Complemento da investigação") && original.getValidadoEm()!=null
+                && original.getOperador().equals("assistente") && registros.size()==quantidadeAnterior
+                && fotos.containsKey(1L) && revisoesSalvas.size()==1, "Observação, validação, operador, foto e linha preservados");
+        conferir(revisoesSalvas.getFirst().getAnterior().contains("Observação:") &&
+                revisoesSalvas.getFirst().getPosterior().contains("Complemento da investigação") &&
+                revisoesSalvas.getFirst().getUsuario().equals("supervisor"), "Revisão preserva antes/depois e autor");
+        try {
+            servico.corrigirHistorico(1L,tokenOriginal,dia,"Encapsulamento","Concluído","","","outro");
+            throw new AssertionError("Token antigo aceito");
+        } catch (IllegalStateException esperado) { conferir(revisoesSalvas.size()==1,"Sem sobrescrita concorrente"); }
+        try {
+            servico.corrigirHistorico(1L,original.getTokenEdicao(),dia,"Envase","Interrompido","","","supervisor");
+            throw new AssertionError("Motivo obrigatório para correção do processo");
+        } catch (IllegalArgumentException esperado) { conferir(revisoesSalvas.size()==1,"Sem correção inválida"); }
+        conferir(!servico.corrigirHistorico(1L,original.getTokenEdicao(),dia,"Encapsulamento","Interrompido",
+                "ERRO NO SISTEMA","Complemento da investigação","supervisor"), "Sem alteração não cria revisão");
+        String tokenAntesStatus = original.getTokenEdicao();
+        conferir(servico.corrigirHistorico(1L,tokenAntesStatus,dia.plusDays(7),"Envase","Concluído","","Verificado","supervisor")
+                && registros.size()==quantidadeAnterior && original.getValidadoEm()==null && original.getSemanaAtualizacao()==2
+                && original.getMotivoInterrupcao()==null && fotos.containsKey(1L) && revisoesSalvas.size()==2,
+                "Correção de status/data/etapa mantém linha/foto e solicita nova validação");
+        try {
+            servico.validarRegistro(1L,"supervisor",tokenAntesStatus);
+            throw new AssertionError("Validação de versão antiga");
+        } catch (IllegalStateException esperado) { conferir(original.getValidadoEm()==null,"Não valida versão desatualizada"); }
+        conferir(servico.buscarRevisoes(1L).size()==2 && servico.registrosComRevisoes().contains(1L), "Consulta das revisões");
+        original.setStatusProcesso("Interrompido"); original.setMotivoInterrupcao(null);
+        conferir(servico.corrigirHistorico(1L,original.getTokenEdicao(),dia.plusDays(7),"Envase","Interrompido","","Complemento legado","supervisor"),
+                "Observação em registro legado sem motivo");
         var relatorios = new com.pharmalot.pharmalotcontrol.controller.RelatoriosController(
                 repositorio(OpBaseRepository.class,(m,a)->List.of()),
                 repositorio(OpcenterEtapaRepository.class,(m,a)->List.of()),
