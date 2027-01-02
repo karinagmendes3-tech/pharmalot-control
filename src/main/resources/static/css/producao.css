@@ -254,3 +254,35 @@
  .lotes-busca .lotes-campo {grid-column:1/-1;}
  .lotes-busca .lotes-botao,.lotes-camera {width:100%;}
 }
+
+
+/* Uma única ação na tela principal; as origens ficam no seletor de foto. */
+.lotes-escolher-foto {
+    box-sizing: border-box;
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(400px, calc(100% - 32px));
+    max-height: calc(100vh - 32px);
+    overflow: auto;
+    padding: 20px;
+    border: 1px solid #dae5f1;
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(15, 38, 73, .24);
+    background: #fff;
+    color: #183153;
+}
+.lotes-escolher-foto::backdrop { background: rgba(15, 33, 59, .5); }
+.lotes-foto-cabecalho { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.lotes-foto-cabecalho h2 { margin: 0; font-size: 1.16rem; }
+.lotes-fechar-foto { border: 0; border-radius: 8px; background: #f0f5fa; color: #254365; font: inherit; font-size: 1.4rem; min-width: 40px; min-height: 40px; cursor: pointer; }
+.lotes-origem-foto {
+    width: 100%; min-height: 68px; display: flex; align-items: center; gap: 13px;
+    text-align: left; padding: 13px; margin: 8px 0 0;
+    border: 1px solid #d4e1ee; border-radius: 10px; background: #f8fbff;
+    color: #183153; font: inherit; cursor: pointer;
+}
+.lotes-origem-foto:hover { background: #eaf3ff; border-color: #a8bbcf; }
+.lotes-origem-foto strong, .lotes-origem-foto small { display: block; }
+.lotes-origem-foto small { color: #456078; margin-top: 4px; font-size: .86rem; }
+.lotes-origem-icone { font-size: 1.5rem; min-width: 28px; }

@@ -15,15 +15,30 @@
         <p class="lotes-aviso lotes-pendente" role="alert" th:if="${registroErro}" th:text="${registroErro}"></p>
         <section class="lotes-painel">
             <h2>Buscar OP ou lote</h2>
-            <p class="lotes-instrucao">Digite o número da OP/lote ou fotografe a identificação da sala usando a câmera.</p>
+            <p class="lotes-instrucao">Digite o número da OP/lote, tire uma foto da identificação ou escolha uma imagem já existente.</p>
             <form th:action="@{/producao/buscar}" method="get" class="lotes-busca" id="buscaOp">
                 <div class="lotes-campo"><label for="tipoBusca">Buscar por</label><select id="tipoBusca" name="tipoBusca"><option value="op" th:selected="${tipoBusca != 'lote'}">OP</option><option value="lote" th:selected="${tipoBusca == 'lote'}">Lote</option></select></div>
                 <div class="lotes-campo"><label for="numeroOpBusca">Número da OP ou lote</label><input id="numeroOpBusca" name="numeroOp" required maxlength="255" autocomplete="off" th:value="${termoBusca}" placeholder="Digite o número"></div>
                 <button class="btn-primary lotes-botao">Buscar</button>
-                <button type="button" class="lotes-camera" id="abrirCamera" aria-label="Fotografar o número da OP" title="Fotografar o número da OP">📷 <span>Câmera</span></button>
+                <button type="button" class="lotes-camera" id="abrirFotos" aria-haspopup="dialog" aria-controls="escolherFoto" title="Tirar uma foto ou escolher uma imagem existente">📷 <span>Câmera</span></button>
             </form>
+            <dialog class="lotes-escolher-foto" id="escolherFoto" aria-labelledby="escolherFotoTitulo">
+                <div class="lotes-foto-cabecalho">
+                    <h2 id="escolherFotoTitulo">Adicionar foto da OP</h2>
+                    <button type="button" class="lotes-fechar-foto" id="fecharFotos" aria-label="Fechar">×</button>
+                </div>
+                <button type="button" class="lotes-origem-foto" id="abrirCamera">
+                    <span class="lotes-origem-icone" aria-hidden="true">📷</span>
+                    <span><strong>Tirar foto</strong><small>Usar a câmera do dispositivo</small></span>
+                </button>
+                <button type="button" class="lotes-origem-foto" id="abrirGaleria">
+                    <span class="lotes-origem-icone" aria-hidden="true">🖼️</span>
+                    <span><strong>Escolher da galeria</strong><small>Selecionar uma imagem existente</small></span>
+                </button>
+            </dialog>
             <form th:action="@{/producao/foto-op}" method="post" enctype="multipart/form-data" id="fotoForm" hidden>
                 <input id="fotoOp" name="foto" type="file" accept="image/*" capture="environment">
+                <input id="fotoGaleria" type="file" accept="image/*">
             </form>
             <div id="leituraFoto" class="lotes-foto" hidden>
                 <p id="fotoMensagem" role="status"></p>
@@ -102,18 +117,34 @@
 
     const fotoForm = document.getElementById('fotoForm');
     const fotoOp = document.getElementById('fotoOp');
+    const abrirFotos = document.getElementById('abrirFotos');
+    const escolherFoto = document.getElementById('escolherFoto');
     const camera = document.getElementById('abrirCamera');
+    const galeria = document.getElementById('abrirGaleria');
+    const fotoGaleria = document.getElementById('fotoGaleria');
+    let lendoFoto = false;
     const leituraFoto = document.getElementById('leituraFoto');
     const fotoMensagem = document.getElementById('fotoMensagem');
     const confirmarFoto = document.getElementById('confirmarFoto');
     const opReconhecida = document.getElementById('opReconhecida');
-    camera.addEventListener('click', () => fotoOp.click());
+    abrirFotos.addEventListener('click', () => {
+        if (!lendoFoto && !escolherFoto.open) escolherFoto.showModal();
+    });
+    document.getElementById('fecharFotos').addEventListener('click', () => escolherFoto.close());
+    camera.addEventListener('click', () => {
+        escolherFoto.close();
+        fotoOp.click();
+    });
+    galeria.addEventListener('click', () => {
+        escolherFoto.close();
+        fotoGaleria.click();
+    });
     async function prepararFoto(arquivo) {
-        if (arquivo.size > 25000000) throw new Error('Foto muito grande. Tire uma foto menor.');
+        if (arquivo.size > 25000000) throw new Error('Foto muito grande. Escolha uma imagem menor ou tire outra foto.');
         const url = URL.createObjectURL(arquivo);
         try {
             const imagem = new Image();
-            await new Promise((ok, erro) => { imagem.onload = ok; imagem.onerror = erro; imagem.src = url; });
+            await new Promise((ok, erro) => { imagem.onload = ok; imagem.onerror = () => erro(new Error('Formato de imagem não suportado. Escolha uma foto JPG ou PNG.')); imagem.src = url; });
             const escala = Math.min(1, 1800 / Math.max(imagem.naturalWidth, imagem.naturalHeight));
             const canvas = document.createElement('canvas');
             canvas.width = Math.round(imagem.naturalWidth * escala);
@@ -124,9 +155,13 @@
             return await new Promise((ok, erro) => canvas.toBlob(blob => blob ? ok(blob) : erro(new Error('Foto inválida.')), 'image/jpeg', .88));
         } finally { URL.revokeObjectURL(url); }
     }
-    fotoOp.addEventListener('change', async () => {
-        const arquivo = fotoOp.files[0]; if (!arquivo) return;
-        leituraFoto.hidden = false; confirmarFoto.hidden = true; camera.disabled = true;
+    async function lerFoto(evento) {
+        const selecao = evento.currentTarget;
+        const arquivo = selecao.files[0];
+        if (!arquivo || lendoFoto) { selecao.value = ''; return; }
+        lendoFoto = true;
+        leituraFoto.hidden = false; confirmarFoto.hidden = true;
+        abrirFotos.disabled = true; camera.disabled = true; galeria.disabled = true;
         fotoMensagem.textContent = 'Lendo a foto. Aguarde…';
         try {
             const foto = await prepararFoto(arquivo);
@@ -147,8 +182,13 @@
             fotoMensagem.textContent = resultado.candidatos.length > 1 ? 'Foram encontrados vários números.' : 'Número reconhecido.';
             confirmarFoto.hidden = false;
         } catch (erro) { fotoMensagem.textContent = erro.message || 'Não foi possível ler a foto. Digite a OP manualmente.'; }
-        finally { fotoOp.value = ''; camera.disabled = false; }
-    });
+        finally {
+            fotoOp.value = ''; fotoGaleria.value = '';
+            lendoFoto = false; abrirFotos.disabled = false; camera.disabled = false; galeria.disabled = false;
+        }
+    }
+    fotoOp.addEventListener('change', lerFoto);
+    fotoGaleria.addEventListener('change', lerFoto);
     document.getElementById('buscarFoto').addEventListener('click', () => {
         if (!/^\d{6}$/.test(opReconhecida.value)) { fotoMensagem.textContent = 'Selecione o número correto da OP.'; return; }
         document.getElementById('tipoBusca').value = 'op';
