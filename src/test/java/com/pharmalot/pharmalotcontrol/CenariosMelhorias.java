@@ -30,6 +30,13 @@ public final class CenariosMelhorias {
         return registro;
     }
 
+    private static OpBase baseExportada(String numeroOp, String lote) {
+        var base = new OpBase();
+        base.setOp(numeroOp);
+        base.setLote(lote);
+        return base;
+    }
+
     public static void executar() {
         LocalDate dia = LocalDate.of(2026,8,3);
         conferir(SemanaProjeto.numero(dia)==1 && SemanaProjeto.numero(dia.plusDays(6))==1
@@ -54,6 +61,36 @@ public final class CenariosMelhorias {
                 "Contagem distinta por OP, apenas InfoTeuto, e último status");
         conferir(r.semanas().size()==2 && r.semanas().get(1).total()==0, "Semana vazia");
         conferir(Math.abs(r.semanas().getFirst().taxa()-100.0/3)<0.001, "Denominador inclui OP sem status");
+
+        var exportacao = List.of(baseExportada("100","L"), baseExportada(" 100 ","l"),
+                baseExportada("101","L"), baseExportada("102","LOTE-ERRADO"),
+                baseExportada("999","Z"), baseExportada("",""));
+        var eventos = List.of(registro("100","L","Em andamento",dia),
+                registro("100","L","Concluído",dia.plusDays(1)),
+                registro("100","LOTE-ERRADO","Interrompido",dia.plusDays(2)),
+                registro("101","L","Interrompido",dia),
+                registro("101","L","Concluído",OpcoesProducao.hoje().plusDays(1)),
+                registro("999","Z","Concluído",dia));
+        var painel = indicadores.resumir(eventos, dia, dia.plusDays(6), p -> true, exportacao).integracao();
+        conferir(painel.produzidas()==3 && painel.total()==2 && painel.naoLocalizadas()==1
+                && painel.concluidos()==1 && painel.interrompidos()==1
+                && painel.taxaIntegracao().equals("66,7%") && painel.taxaConclusao().equals("50,0%"),
+                "Integração por OP/lote, sem duplicação, último status do lote correto");
+        conferir(Math.abs(painel.fimConcluidos()-50)<.001 && painel.fimInterrompidos()==100
+                && painel.distribuicao().stream().mapToInt(IndicadoresProjetoService.Fatia::quantidade).sum()==painel.total(),
+                "Distribuição das integradas");
+        var todas = indicadores.resumir(eventos, dia, dia.plusDays(6), p -> true,
+                List.of(baseExportada("100","L"), baseExportada("101","L"), baseExportada("102","M"))).integracao();
+        conferir(todas.total()==3 && todas.semStatus()==1 && todas.taxaIntegracao().equals("100,0%")
+                && todas.taxaConclusao().equals("33,3%"), "OP integrada sem atualização pertence ao denominador");
+        var filtro = indicadores.resumir(eventos,dia,dia.plusDays(6), p -> p.codigoProduto().equals("Q"), exportacao).integracao();
+        conferir(filtro.produzidas()==1 && filtro.total()==0 && filtro.taxaIntegracao().equals("0,0%")
+                && filtro.taxaConclusao().equals("—"), "Filtros e denominador vazio de conclusão");
+        var semBase = indicadores.resumir(eventos,dia,dia.plusDays(6),p -> true,List.of()).integracao();
+        conferir(semBase.produzidas()==3 && semBase.total()==0 && semBase.taxaIntegracao().equals("—"),
+                "Exportação ausente não simula taxa medida");
+        var vazio = indicadores.resumir(eventos,dia.plusDays(7),dia.plusDays(6),p -> true,exportacao).integracao();
+        conferir(vazio.produzidas()==0 && vazio.total()==0 && vazio.taxaIntegracao().equals("—"), "Recorte inválido");
 
         var salvas = new ArrayList<OrdemProducao>();
         var registros = new ArrayList<HistoricoProducao>();
@@ -194,7 +231,7 @@ public final class CenariosMelhorias {
         conferir(servico.corrigirHistorico(1L,original.getTokenEdicao(),dia.plusDays(7),"Envase","Interrompido","","Complemento legado","supervisor"),
                 "Observação em registro legado sem motivo");
         var relatorios = new com.pharmalot.pharmalotcontrol.controller.RelatoriosController(
-                repositorio(OpBaseRepository.class,(m,a)->List.of()),
+                repositorio(OpBaseRepository.class,(m,a)->exportacao),
                 repositorio(OpcenterEtapaRepository.class,(m,a)->List.of()),
                 repositorio(HistoricoProducaoRepository.class,(m,a)->List.of()),
                 indicadores, repositorio(ImplantacaoSemanalRepository.class,(m,a)->List.of()));
@@ -204,6 +241,8 @@ public final class CenariosMelhorias {
         var resumo = (IndicadoresProjetoService.Resumo)model.get("resumoProjeto");
         conferir(resumo.total()==3 && resumo.semanas().size()==1 && resumo.semanas().getFirst().numero()==1,
                 "Filtro de semana aplicado ao total e ao gráfico");
+        conferir(resumo.integracao().total()==2 && resumo.integracao().semStatus()==2,
+                "Controller usa exportação Opcenter e o recorte InfoTeuto");
         relatorios.relatorios(dia.plusDays(7),null,"",
                 com.pharmalot.pharmalotcontrol.controller.RelatoriosController.TipoLote.TODOS, 1, model);
         conferir(Boolean.TRUE.equals(model.get("intervaloInvalido")) &&

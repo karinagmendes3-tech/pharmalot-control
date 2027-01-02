@@ -145,7 +145,7 @@ public class RelatoriosController {
         var resumoProjeto = projeto.resumir(registros, intervaloInvalido ? OpcoesProducao.hoje().plusDays(1) : inicioEfetivo,
                 intervaloInvalido ? OpcoesProducao.hoje() : fimEfetivo, lote ->
                 !intervaloInvalido && correspondeProduto(lote.codigoProduto(), lote.descricaoProduto(), termoProduto)
-                        && (tipoLote == TipoLote.TODOS || classificarTipo(lote.descricaoProduto()) == tipoLote));
+                        && (tipoLote == TipoLote.TODOS || classificarTipo(lote.descricaoProduto()) == tipoLote), base);
         model.addAttribute("resumoProjeto", resumoProjeto);
         model.addAttribute("semanasProjeto", resumoProjeto.semanas());
         model.addAttribute("projetoMaximo", resumoProjeto.semanas().stream()

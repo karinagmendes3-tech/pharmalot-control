@@ -13,18 +13,10 @@
 
     <main class="main-content">
         <header class="report-cabecalho">
-            <div><h1>Indicadores</h1><p>Acompanhe as OPs produzidas e os status registrados no sistema.</p></div>
+            <div><h1>Indicadores</h1><p>Acompanhe a integração das ordens de produção e os status atualizados.</p></div>
             <button id="exportarPdf" class="btn-primary" type="button">Exportar para PDF</button>
         </header>
 
-        <dl class="report-totals report-principais">
-            <div class="report-panel"><dt>OPs distintas · InfoTeuto</dt><dd th:text="${resumoProjeto.total()}">0</dd></div>
-            <div class="report-panel andamento"><dt>Em andamento</dt><dd th:text="${resumoProjeto.andamento}">0</dd></div>
-            <div class="report-panel concluido"><dt>Concluído</dt><dd th:text="${resumoProjeto.concluidos}">0</dd></div>
-            <div class="report-panel interrompido"><dt>Interrompido</dt><dd th:text="${resumoProjeto.interrompidos}">0</dd></div>
-        </dl>
-        <p class="report-note" th:if="${resumoProjeto.semStatus > 0}" th:text="|${resumoProjeto.semStatus} OP(s) sem status atual classificável. Fazem parte do total, mas não das três contagens.|"></p>
-        <p class="report-atalho"><a href="#implantacao-semanal">Ver quadro semanal Opcenter × Papel</a></p>
         <form class="report-panel report-filters" method="get" th:action="@{/relatorios}">
             <label for="tipoLote">Tipo de lote
                 <select id="tipoLote" name="tipoLote">
@@ -56,9 +48,76 @@
             <span th:if="${produto != null and !produto.isBlank()}" th:text="| · Produto: ${produto}|"></span>
         </p>
 
+        <section class="report-panel report-visao-geral" aria-labelledby="visao-titulo"
+                 th:with="integracao=${resumoProjeto.integracao}">
+            <h2 id="visao-titulo">Indicadores Opcenter</h2>
+            <dl class="report-kpis">
+                <div class="report-kpi integrado">
+                    <dt>OPs integradas ao Opcenter</dt>
+                    <dd th:text="${integracao.total()}">0</dd>
+                </div>
+                <div class="report-kpi concluido">
+                    <dt>OPs concluídas</dt>
+                    <dd th:text="${integracao.concluidos}">0</dd>
+                </div>
+                <div class="report-kpi interrompido">
+                    <dt>OPs interrompidas</dt>
+                    <dd th:text="${integracao.interrompidos}">0</dd>
+                </div>
+                <div class="report-kpi andamento">
+                    <dt>OPs em andamento</dt>
+                    <dd th:text="${integracao.andamento}">0</dd>
+                </div>
+                <div class="report-kpi sem-status">
+                    <dt>OPs sem atualização válida</dt>
+                    <dd th:text="${integracao.semStatus}">0</dd>
+                </div>
+                <div class="report-kpi integrado">
+                    <dt>Taxa de conclusão das integradas</dt>
+                    <dd th:text="${integracao.taxaConclusao()}">—</dd>
+                </div>
+            </dl>
+            <div class="report-distribuicao">
+                <h3>Distribuição dos status das OPs integradas</h3>
+                <div class="report-distribuicao-grid">
+                    <div class="report-donut" aria-hidden="true"
+                         th:style="|--fim-concluidos:${integracao.fimConcluidos()}%;--fim-interrompidos:${integracao.fimInterrompidos()}%;--fim-andamento:${integracao.fimAndamento()}%|">
+                        <div class="report-donut-centro">
+                            <strong th:text="${integracao.total()}">0</strong>
+                            <span>OPs integradas</span>
+                        </div>
+                    </div>
+                    <ul class="report-legenda" aria-label="Distribuição dos status">
+                        <li th:each="fatia : ${integracao.distribuicao()}" th:classappend="${fatia.classe}">
+                            <span class="report-legenda-rotulo"><i aria-hidden="true"></i><span th:text="${fatia.rotulo}"></span></span>
+                            <span class="report-legenda-valor" th:text="${fatia.quantidade}">0</span>
+                            <strong th:text="${fatia.percentual}">—</strong>
+                        </li>
+                    </ul>
+                </div>
+                <p class="report-note" th:if="${integracao.total() == 0}">Nenhuma OP integrada identificada neste recorte.</p>
+            </div>
+            <div class="report-cobertura">
+                <h3>Integração InfoTeuto × Opcenter</h3>
+                <dl class="report-kpis report-kpis-cobertura">
+                    <div class="report-kpi integrado"><dt>OPs produzidas · InfoTeuto</dt><dd th:text="${integracao.produzidas}">0</dd></div>
+                    <div class="report-kpi sem-status"><dt>OPs não localizadas no Opcenter</dt><dd th:text="${integracao.naoLocalizadas()}">0</dd></div>
+                    <div class="report-kpi concluido"><dt>Taxa de integração</dt><dd th:text="${integracao.taxaIntegracao()}">—</dd></div>
+                </dl>
+                <div th:if="${integracao.baseDisponivel and integracao.produzidas > 0}" class="report-cobertura-barra">
+                    <meter min="0" th:max="${integracao.produzidas}" th:value="${integracao.total()}"
+                           aria-label="Proporção das OPs produzidas localizadas no Opcenter"></meter>
+                    <strong th:text="|${integracao.total()} de ${integracao.produzidas} OPs|"></strong>
+                </div>
+                <p class="report-note" th:unless="${integracao.baseDisponivel}">Não há pares OP/lote na base importada do Opcenter. Importe o relatório para calcular a taxa de integração.</p>
+                <p class="report-note">Cada OP distinta conta uma vez. Integração: mesmo número de OP e lote nas bases importadas do InfoTeuto e Opcenter. A taxa compara as integradas com as produzidas no recorte; a conclusão considera o status da atualização mais recente das integradas registrada nesta aplicação. A ausência na exportação não comprova que a OP foi processada em papel. Não é uma consulta em tempo real ao Opcenter.</p>
+            </div>
+        </section>
+        <p class="report-atalho"><a href="#implantacao-semanal">Ver quadro semanal Opcenter × Papel</a></p>
+
         <section class="report-projeto" aria-labelledby="projeto-titulo">
             <h2 id="projeto-titulo">Semanas do projeto · Produção real</h2>
-            <p class="report-note">Semana 1: 03/08/2026 a 09/08/2026. O total semanal conta OPs distintas pela coluna Data do InfoTeuto. Os status refletem a atualização mais recente de cada OP/lote registrada nesta aplicação, inclusive quando feita após a semana de produção. A taxa de conclusão divide as OPs concluídas pelo total importado no recorte.</p>
+            <p class="report-note">Semana 1: 03/08/2026 a 09/08/2026. O total semanal conta OPs distintas pela coluna Data do InfoTeuto. Os status refletem a atualização mais recente de cada OP/lote registrada nesta aplicação, inclusive quando feita após a semana de produção. Nesta seção (diferente do painel de integração acima), a taxa de conclusão divide as OPs concluídas por todas as OPs do InfoTeuto no recorte.</p>
             <p class="report-panel" th:if="${resumoProjeto.total() == 0}">Sem OPs do InfoTeuto neste recorte. Confira a importação.</p>
             <div th:unless="${semanasProjeto.isEmpty()}">
                 <section class="report-panel report-semanas">

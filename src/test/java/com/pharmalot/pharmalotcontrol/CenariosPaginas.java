@@ -51,7 +51,8 @@ public final class CenariosPaginas {
   c.setVariable("registros",List.of()); engine.process("historico",c);
   System.out.println("historico OK");
   var semana=new IndicadoresProjetoService.Semana(1,"03/08/2026","09/08/2026",1,2,3,4);
-  c.setVariable("resumoProjeto",new IndicadoresProjetoService.Resumo(List.of(semana),1,2,3,4,Map.of(),Map.of()));
+  c.setVariable("resumoProjeto",new IndicadoresProjetoService.Resumo(List.of(semana),1,2,3,4,Map.of(),Map.of(),
+          new IndicadoresProjetoService.Integracao(10,1,2,3,1,true)));
   c.setVariable("semanasProjeto",List.of(semana));c.setVariable("graficosProjeto",List.of());
   c.setVariable("graficos",List.of());c.setVariable("implantacaoSemanal",List.of());c.setVariable("totalOps",0);
   c.setVariable("intervaloInvalido",false);c.setVariable("tipoLote","TODOS");
@@ -59,7 +60,15 @@ public final class CenariosPaginas {
   c.setVariable("inicioEfetivo",SemanaProjeto.INICIO);
   c.setVariable("fimEfetivo",SemanaProjeto.INICIO.plusDays(6));
   html=engine.process("relatorios",c);
-  if(!html.contains("exportarPdf")||!html.contains("semanaRelatorio"))throw new AssertionError("PDF e semana");
+  if(!html.contains("exportarPdf")||!html.contains("semanaRelatorio")||
+          !html.contains("OPs integradas ao Opcenter")||!html.contains("70,0%")||
+          !html.contains("28,6%")||!html.contains("report-donut")||
+          !html.contains("Sem atualização válida"))throw new AssertionError("Indicadores, PDF e semana");
+  c.setVariable("resumoProjeto",new IndicadoresProjetoService.Resumo(List.of(),0,0,0,0,Map.of(),Map.of(),
+          new IndicadoresProjetoService.Integracao(0,0,0,0,0,false)));
+  c.setVariable("semanasProjeto",List.of());
+  html=engine.process("relatorios",c);
+  if(!html.contains("Não há pares OP/lote")||!html.contains("Nenhuma OP integrada"))throw new AssertionError("Painel vazio");
   System.out.println("relatorios OK");
   var conta=new Usuario("teste","Teste","hash",false);
   c.setVariable("contas",List.of(conta));c.setVariable("eventos",new org.springframework.data.domain.SliceImpl<>(List.of()));
